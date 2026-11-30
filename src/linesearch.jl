@@ -593,10 +593,9 @@ function perform_line_search(
         return gamma_max
     end
 
-    i = 0
-    while abs(phi) > line_search.tol && i < line_search.limit_num_steps
-        if gamma ≈ gamma_last
-            # Numerical errors prevent further progress
+    for _ in 1:line_search.limit_num_steps
+        if gamma ≈ gamma_last || abs(phi) < line_search.tol
+            # stop because same step size or criterion reached
             break
         end
 
@@ -625,8 +624,6 @@ function perform_line_search(
             workspace.last_gamma = gamma_max
             return gamma_max
         end
-
-        i += 1
     end
 
     if line_search.safe && abs(phi) > line_search.tol
