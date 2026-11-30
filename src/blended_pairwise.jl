@@ -16,8 +16,8 @@ function blended_pairwise_conditional_gradient(
     grad!,
     lmo,
     x0;
-    line_search::LineSearchMethod=Secant(),
     epsilon=1e-7,
+    line_search::LineSearchMethod=Secant(tol=epsilon / 10),
     max_iteration=10000,
     print_iter=1000,
     trajectory=false,
@@ -78,8 +78,8 @@ function blended_pairwise_conditional_gradient(
     grad!,
     lmo,
     active_set::AbstractActiveSet{AT,R};
-    line_search::LineSearchMethod=Secant(),
     epsilon=1e-7,
+    line_search::LineSearchMethod=Secant(tol=epsilon / 10),
     max_iteration=10000,
     print_iter=1000,
     trajectory=false,
@@ -219,6 +219,10 @@ function blended_pairwise_conditional_gradient(
                 v = compute_extreme_point(lmo, gradient)
                 dual_gap = dot(gradient, x) - dot(gradient, v)
                 phi_value = dual_gap
+                # x is epsilon-optimal, stop before a local step moves away from it
+                if phi_value < max(epsilon, eps(epsilon))
+                    break
+                end
             end
         end
         # minor modification from original paper for improved sparsity
