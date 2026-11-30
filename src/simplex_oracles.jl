@@ -389,7 +389,8 @@ function compute_inface_extreme_point(
     K_free == 0 && return v
 
     # On the cardinality face every vertex must have K nonzero entries.
-    fill_cardinality = lmo isa HyperSimplexLMO
+    # whether the knapsack constraint is saturated
+    fill_cardinality = true
     if lmo isa UnitHyperSimplexLMO
         mass = sum(x)
         budget = lmo.K * lmo.radius
