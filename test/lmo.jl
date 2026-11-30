@@ -197,10 +197,11 @@ end
     # All available costs are positive. The active sum constraint still requires
     # one free coordinate in addition to the coordinate at the upper bound.
     direction = [9.0, 2.0, 1.0, -10.0]
-    x = [3.0, 1.0, 2.0, 0.0]
-    @test FrankWolfe.compute_inface_extreme_point(unit_lmo, direction, x) == [3.0, 0.0, 3.0, 0.0]
-    @test FrankWolfe.compute_inface_extreme_point(unit_lmo, direction, [3.0, 1.0, 1.0, 0.0]) ==
-          [3.0, 0.0, 0.0, 0.0]
+    # x1 saturates the knapsack constraint while x2 has slack
+    x1 = [3.0, 1.0, 2.0, 0.0]
+    x2 = [3.0, 1.0, 1.0, 0.0]
+    @test FrankWolfe.compute_inface_extreme_point(unit_lmo, direction, x1) == [3.0, 0.0, 3.0, 0.0]
+    @test FrankWolfe.compute_inface_extreme_point(unit_lmo, direction, x2) == [3.0, 0.0, 0.0, 0.0]
 
     lmo = FrankWolfe.HyperSimplexLMO(2, 3.0)
     x = [3.0, 1e-9, 3.0 - 1e-9, 0.0]
