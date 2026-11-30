@@ -540,11 +540,11 @@ function perform_line_search(
     workspace::SecantWorkspace,
     memory_mode,
 )
-    # Let phi(gamma) = < nabla f(x - gamma * d), d > then given the value of phi at two points
-    # one can construct the linear interpolation of phi at these two points and find its root. The
-    # secant method then uses this root as one of the new interpolation points and repeats until
-    # it visits a gamma with |phi(gamma)| < tol. The current implementation also adds a bracketing
-    # approach not described in the paper to avoid certain failure cases.
+    # Let phi(gamma) = < nabla f(x - gamma * d), d >.
+    # Then given the value of phi at two points, construct the linear interpolation of phi search for its root.
+    # The method then uses this root as one of the new two points and repeats until
+    # it visits a gamma with |phi(gamma)| < tol.
+    # We also add a bracketing approach to avoid certain failure cases.
 
     # In our setting, phi(0) is known and positive. If phi(gamma_max) is also positive, the root
     # lies outside the relevant interval [0, gamma_max] and we should return gamma_max.
