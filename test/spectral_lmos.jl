@@ -4,7 +4,7 @@ using StableRNGs
 using Test
 using LinearAlgebra
 using Random
-import Hypatia
+import Clarabel
 import MathOptInterface as MOI
 
 rng = StableRNG(42)
@@ -91,7 +91,7 @@ end
 
 @testset "Spectral norms" begin
     Random.seed!(rng, 42)
-    o = Hypatia.Optimizer()
+    o = Clarabel.Optimizer()
     MOI.set(o, MOI.Silent(), true)
     optimizer = MOI.Bridges.full_bridge_optimizer(
         MOI.Utilities.CachingOptimizer(
