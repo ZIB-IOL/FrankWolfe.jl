@@ -103,4 +103,7 @@ makedocs(;
     warnonly=true,
 )
 
-deploydocs(; repo="github.com/ZIB-IOL/FrankWolfe.jl.git", push_preview=true, forcepush=true)
+# Workflows triggered by Dependabot get a read-only GITHUB_TOKEN and no DOCUMENTER_KEY,
+# so pushing a preview of their PRs would fail the docs build.
+push_preview = get(ENV, "GITHUB_ACTOR", "") != "dependabot[bot]"
+deploydocs(; repo="github.com/ZIB-IOL/FrankWolfe.jl.git", push_preview=push_preview, forcepush=true)
