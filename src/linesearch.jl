@@ -1126,17 +1126,16 @@ end
 
 """
     BlockAdaptive(blocks, eta, tau, L_est, L_max)
-    A line search method that adapts the step size for each block.
 
-    # Arguments
-    - `blocks::Vector{Int}`: The blocks to update.
-    - `eta::T`: The eta parameter for the line search.
-    - `tau::T`: The tau parameter for the line search.
-    - `L_est::T`: The estimated value of the Lipschitz constant.
-    - `L_max::T`: The maximum value of the Lipschitz constant.
+A line search method that adapts the step size for each block.
+
+# Arguments
+- `blocks::Vector{Int}`: The blocks to update.
+- `eta::T`: The eta parameter for the line search.
+- `tau::T`: The tau parameter for the line search.
+- `L_est::T`: The estimated value of the Lipschitz constant.
+- `L_max::T`: The maximum value of the Lipschitz constant.
 """
-
-
 mutable struct BlockAdaptive{T} <: FrankWolfe.LineSearchMethod
     blocks::Vector{Int}
     eta::T
