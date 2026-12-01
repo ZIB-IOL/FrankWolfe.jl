@@ -4,8 +4,8 @@ abstract type CorrectiveStep end
 """
     run_corrective_step(corrective_step, f, grad!, gradient, x, active_set, t, lmo, line_search, linesearch_workspace, primal, phi_value, tot_time, callback, renorm_interval) -> (x, phi_value, primal)
 
-Corrective step method specific to the `CS` corrective_step type.
-The corrective step can perform whatever update over the current active set, the function should return the new iterate  a FW step should be run next with the boolean `should_fw_step` and compute a new dual gap estimate `phi_value`.
+Corrective step method specific to the `CS` `corrective_step` type.
+The corrective step can perform whatever update over the current active set, the function should return the new iterate, whether a FW step should be run next with the boolean `should_fw_step`, and compute a new dual gap estimate `phi_value`.
 """
 function run_corrective_step end
 
@@ -13,7 +13,7 @@ function run_corrective_step end
     prepare_corrective_step(corrective_step::CS, f, grad!, gradient, active_set, t, lmo, primal, phi_value, tot_time) -> (should_compute_vertex, use_corrective)
 
 `should_compute_vertex` is a boolean flag deciding whether a new vertex should be computed.
-`use_corrective` is a function that takes the vertex (the vertex is a valid new vertex only if should_compute_vertex was true)
+`use_corrective` is a function that takes the vertex (the vertex is a valid new vertex only if `should_compute_vertex` was true).
 """
 function prepare_corrective_step end
 

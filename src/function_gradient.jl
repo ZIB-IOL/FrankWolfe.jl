@@ -40,7 +40,7 @@ compute_value_gradient(f::ObjectiveFunction, x; kwargs...) =
 
 An objective function built from separate primal objective `f(x)` and
 in-place gradient function `grad!(storage, x)`.
-It keeps an internal storage of type `s` used to evaluate the gradient in-place.
+It keeps an internal storage of type `S` used to evaluate the gradient in-place.
 """
 struct SimpleFunctionObjective{F,G,S} <: ObjectiveFunction
     f::F

@@ -7,7 +7,7 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.12720673.svg)](https://doi.org/10.5281/zenodo.12720673)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 
-This package is a toolbox for Frank-Wolfe and conditional gradients algorithms.
+This package is a toolbox for Frank-Wolfe and conditional gradient algorithms.
 
 ## Overview
 
@@ -24,7 +24,7 @@ A paper presenting the package with mathematical explanations and numerous examp
 
 ## Installation
 
-The most recent release is available via the julia package manager, e.g., with
+The most recent release is available via the Julia package manager, e.g., with
 
 ```julia
 using Pkg
@@ -50,7 +50,7 @@ The main function is **`FrankWolfe.frank_wolfe`** and it requires:
 
 * a **function `f`** that computes the values of the objective function $f$;
 * a **function `grad!`** that computes in-place the gradient of the objective function $f$;
-* a **subtype of `FrankWolfe.LinearMinimizationOracle`** for which a method of        `FrankWolfe.compute_extreme_point` has been implemented (see [here](https://zib-iol.github.io/FrankWolfe.jl/dev/basics/#Linear-Minimization-Oracles));
+* a **subtype of `FrankWolfe.LinearMinimizationOracle`** for which a method of `FrankWolfe.compute_extreme_point` has been implemented (see [here](https://zib-iol.github.io/FrankWolfe.jl/dev/basics/#Linear-Minimization-Oracles));
 * a **starting vector `p0`**.
 
 ```julia

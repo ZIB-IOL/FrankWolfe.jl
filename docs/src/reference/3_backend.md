@@ -64,7 +64,7 @@ FrankWolfe.TrackingGradient
 FrankWolfe.TrackingLMO
 ```
 
-Also see the example [Tracking, counters and custom callbacks for Frank Wolfe](@ref).
+Also see the example [Tracking, counters and custom callbacks for Frank-Wolfe](@ref).
 
 ## Update order for block-coordinate methods
 

@@ -24,7 +24,7 @@ function compute_extreme_point end
 """
     CachedLMO{LMO}
 
-Oracle wrapping another one of type lmo.
+Oracle wrapping another one of type `LMO`.
 Subtypes of `CachedLMO` contain a cache of
 previous solutions.
 
@@ -82,7 +82,7 @@ Base.length(lmo::SingleLastCachedLMO) = Int(lmo.last_vertex !== nothing)
 """
     MultiCacheLMO{N, LMO, A}
 
-Cache for a LMO storing up to `N` vertices in the cache, removed in FIFO style.
+Cache for an LMO storing up to `N` vertices in the cache, removed in FIFO style.
 `oldest_idx` keeps track of the oldest index in the tuple, i.e. to replace next.
 `VT`, if provided, must be the type of vertices returned by `LMO`
 """
@@ -180,7 +180,7 @@ end
 """
     VectorCacheLMO{LMO, VT}
 
-Cache for a LMO storing an unbounded number of vertices of type `VT` in the cache.
+Cache for an LMO storing an unbounded number of vertices of type `VT` in the cache.
 `VT`, if provided, must be the type of vertices returned by `LMO`
 """
 mutable struct VectorCacheLMO{LMO<:LinearMinimizationOracle,VT} <: CachedLMO{LMO}

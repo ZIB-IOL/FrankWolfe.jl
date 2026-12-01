@@ -24,22 +24,22 @@ v \in \argmin_{x\in \mathcal{C}} \langle d,x \rangle.
 
 ### Pre-defined LMO for key feasible sets
 
-Several common implementations of LMOS s are available out-of-the-box:
+Several common implementations of LMOs are available out-of-the-box:
 
-- **simplices**: unit simplex [`FrankWolfe.UnitSimplexLMO`](@ref) , probability simplex [`FrankWolfe.ProbabilitySimplexLMO`](@ref);
+- **simplices**: unit simplex [`FrankWolfe.UnitSimplexLMO`](@ref), probability simplex [`FrankWolfe.ProbabilitySimplexLMO`](@ref);
 - **balls** in various norms [`FrankWolfe.LpNormBallLMO`](@ref);
-- **polytopes**: K-sparse [`FrankWolfe.KSparseLMO`](@ref) , Birkhoff [`FrankWolfe.BirkhoffPolytopeLMO `](@ref).
+- **polytopes**: K-sparse [`FrankWolfe.KSparseLMO`](@ref), Birkhoff [`FrankWolfe.BirkhoffPolytopeLMO`](@ref).
   
 See [Combettes, Pokutta (2021)](https://arxiv.org/abs/2101.10040) for references on most LMOs implemented in the package and their comparison with projection operators.
 
 ### The MathOptLMO
-You can use an oracle defined via a Linear Programming solver (e.g. `SCIP` or `HiGHS`) with [MathOptInferface](https://github.com/jump-dev/MathOptInterface.jl): see [`FrankWolfe.MathOptLMO`](@ref).
+You can use an oracle defined via a Linear Programming solver (e.g. `SCIP` or `HiGHS`) with [MathOptInterface](https://github.com/jump-dev/MathOptInterface.jl): see [`FrankWolfe.MathOptLMO`](@ref).
 
 ### Wrapper to combine LMOs
 We provide wrappers to combine oracles easily, for example [`FrankWolfe.ProductLMO`](@ref) for product of oracles or [`FrankWolfe.SubspaceLMO`](@ref) for projections composed with oracles.
 
 ### User-defined LMOs
-If you want use your own custom LMO `MyLMO` in the algorithms provided here, it
+If you want to use your own custom LMO `MyLMO` in the algorithms provided here, it
 is required that
 * `MyLMO` be a subtype of [`FrankWolfe.LinearMinimizationOracle`](@ref);
 * the method `FrankWolfe.compute_extreme_point` (see below) be defined and minimize $v \mapsto \langle d, v \rangle$ over the set $\mathcal{C}$ defined by the custom LMO `MyLMO`.
@@ -110,7 +110,7 @@ The following table compares the characteristics of the algorithms presented in 
 
 While the standard Frank-Wolfe algorithm can only move _towards_ extreme points of the compact convex set $\mathcal{C}$, Away-step Frank-Wolfe can move _away_ from them. The following figure from our paper illustrates this behaviour:
 
-![FW vs AFW](./fw_vs_afw.PNG).
+![FW vs AFW](./fw_vs_afw.PNG)
 
 Both algorithms minimize a quadratic function (whose contour lines are depicted) over a simple polytope (the black square). When the minimizer lies on a face, the standard Frank-Wolfe algorithm zig-zags towards the solution, while its Away-step variant converges more quickly.
 

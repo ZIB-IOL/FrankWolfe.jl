@@ -51,7 +51,7 @@ momentum_iterate(em::ConstantMomentumIterator) = em.v
     batchsize_iterate(iter::BatchSizeIterator) -> b
 
 Method to implement for a batch size iterator of type `BatchSizeIterator`.
-Calling `batchsize_iterate` returns the next batch size and typically update the internal state of `iter`.
+Calling `batchsize_iterate` returns the next batch size and typically updates the internal state of `iter`.
 """
 function batchsize_iterate end
 
@@ -69,7 +69,7 @@ batchsize_iterate(cbi::ConstantBatchIterator) = cbi.batch_size
 """
     IncrementBatchIterator(starting_batch_size, max_batch_size, [increment = 1])
 
-Batch size starting at starting_batch_size and incrementing by `increment` at every iteration.
+Batch size starting at `starting_batch_size` and incrementing by `increment` at every iteration.
 """
 mutable struct IncrementBatchIterator
     starting_batch_size::Int

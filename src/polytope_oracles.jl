@@ -253,7 +253,7 @@ end
 """
     BoxLMO(lower_bounds, upper_bounds)
 
-Polytope similar to a L-inf-ball with shifted bounds or general box constraints.
+Polytope similar to an L-inf-ball with shifted bounds or general box constraints.
 Lower- and upper-bounds are passed on as abstract vectors, possibly of different types.
 For the standard L-inf ball, all lower- and upper-bounds would be -1 and 1.
 """
@@ -276,7 +276,7 @@ end
 """
     DiamondLMO(lower_bounds, upper_bounds)
 
-Polytope similar to a L1-ball with shifted bounds.
+Polytope similar to an L1-ball with shifted bounds.
 It is the convex hull of two scaled and shifted unit vectors for each axis (shifted to the center of the polytope, i.e., the elementwise midpoint of the bounds).
 Lower and upper bounds are passed on as abstract vectors, possibly of different types.
 For the standard L1-ball, all lower and upper bounds would be -1 and 1.
@@ -341,7 +341,7 @@ function compute_extreme_point(lmo::ConvexHullLMO{AT}, direction; v=nothing, kwa
 end
 
 """
-    ConvexHullMatrixLMO{AT,VT}
+    ConvexHullMatrixLMO{MT,BT}
 
 Convex hull of a finite number of vertices stored in a matrix of type `MT`.
 Each column represents one vertex.

@@ -47,7 +47,7 @@ These keyword arguments are common to most Frank-Wolfe variants.
 - `gradient=nothing`: pre-allocated container for the gradient
 - `callback=nothing`: function called on a [`CallbackState`](@ref) before each step; returning `false` cancels the step and stops the algorithm with status `STATUS_INTERRUPTED`
 - `traj_data=[]`: pre-allocated storage for the trajectory of algorithm states
-- `timeout::Real=Inf`: maximum time after which the algorithm is interrupted (in nanoseconds)
+- `timeout::Real=Inf`: maximum time after which the algorithm is interrupted (in seconds)
 - `linesearch_workspace=nothing`: pre-allocated workspace for the line search 
 - `dual_gap_compute_frequency::Integer=1`: frequency of dual gap computation
 - `x_container=nothing`: pre-allocated container for the iterates of the algorithm

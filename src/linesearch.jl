@@ -35,13 +35,14 @@ build_linesearch_workspace(::LineSearchMethod, x, gradient) = nothing
 """
 Computes step size: `l/(l + t)` at iteration `t`, given `l > 0`.
 
-Using `l > 2` leads to faster convergence rates than l = 2 over strongly and some uniformly convex set.
+Using `l > 2` leads to faster convergence rates than `l = 2` over strongly and some uniformly convex sets.
 > Accelerated Affine-Invariant Convergence Rates of the Frank-Wolfe Algorithm with Open-Loop Step-Sizes, Wirth, Peña, Pokutta (2023), https://arxiv.org/abs/2310.04096
-See also the paper that introduced the study of open-loop step-sizes with l > 2:
+
+See also the paper that introduced the study of open-loop step-sizes with `l > 2`:
 > Acceleration of Frank-Wolfe Algorithms with Open-Loop Step-Sizes, Wirth, Kerdreux, Pokutta, (2023), https://arxiv.org/abs/2205.12838
 
-Fixing l = -1, results in the step size gamma_t = (2 + log(t+1)) / (t + 2 + log(t+1))
-# S. Pokutta "The Frank-Wolfe algorith: a short introduction" (2023), https://arxiv.org/abs/2311.05313
+Fixing `l = -1` results in the step size `gamma_t = (2 + log(t+1)) / (t + 2 + log(t+1))`
+> S. Pokutta "The Frank-Wolfe algorithm: a short introduction" (2023), https://arxiv.org/abs/2311.05313
 """
 struct Agnostic{T<:Real} <: LineSearchMethod
     l::Int
@@ -89,9 +90,10 @@ Base.print(io::IO, ls::Agnostic) = print(io, "Agnostic($(ls.l))")
 """
 Computes step size: `g(t)/(t + g(t))` at iteration `t`, given `g: R_{>= 0} -> R_{>= 0}`.
 
-Defaults to the best open-loop step-size gamma_t = (2 + log(t+1)) / (t + 2 + log(t+1))
-> S. Pokutta "The Frank-Wolfe algorith: a short introduction" (2023), https://arxiv.org/abs/2311.05313
-This step-size is as fast as the step-size gamma_t = 2 / (t + 2) up to polylogarithmic factors. Further, over strongly convex and some uniformly convex sets, it is faster than any traditional step-size gamma_t = l / (t + l) for any l in N.
+Defaults to the best open-loop step-size `gamma_t = (2 + log(t+1)) / (t + 2 + log(t+1))`
+> S. Pokutta "The Frank-Wolfe algorithm: a short introduction" (2023), https://arxiv.org/abs/2311.05313
+
+This step-size is as fast as the step-size `gamma_t = 2 / (t + 2)` up to polylogarithmic factors. Further, over strongly convex and some uniformly convex sets, it is faster than any traditional step-size `gamma_t = l / (t + l)` for any `l ∈ ℕ`.
 """
 struct GeneralizedAgnostic{T<:Real,F<:Function} <: LineSearchMethod
     g::F
@@ -210,7 +212,7 @@ Base.print(io::IO, ::FixedStep) = print(io, "FixedStep")
 
 Simple golden-ratio based line search.
 
-This is the previous numerically unstable version. Use `Goldenration` instead.
+This is the previous numerically unstable version. Use `Goldenratio` instead.
 [Golden Section Search](https://en.wikipedia.org/wiki/Golden-section_search),
 based on [Combettes, Pokutta (2020)](http://proceedings.mlr.press/v119/combettes20a/combettes20a.pdf)
 code and adapted.
@@ -654,7 +656,7 @@ Adaptive Step Size strategy from [Pedregosa, Negiar, Askari, Jaggi (2018)](https
 ```math
     f(x_t + \\gamma_t (x_t - v_t)) - f(x_t) \\leq - \\alpha \\gamma_t \\langle \\nabla f(x_t), x_t - v_t \\rangle + \\alpha^2  \\frac{\\gamma_t^2 \\|x_t - v_t\\|^2}{2} M ~.
 ```
-The parameter `alpha ∈ (0,1]` relaxes the original smoothness condition to mitigate issues with nummerical errors. Its default value is `0.5`.
+The parameter `alpha ∈ (0,1]` relaxes the original smoothness condition to mitigate issues with numerical errors. Its default value is `0.5`.
 The `Adaptive` struct keeps track of the Lipschitz constant estimate `L_est`.
 The keyword argument `relaxed_smoothness` allows testing with an alternative smoothness condition,
 ```math
@@ -840,7 +842,7 @@ end
 
 """
 Modified adaptive line search test from:
-> S. Pokutta "The Frank-Wolfe algorith: a short introduction" (2023), preprint, https://arxiv.org/abs/2311.05313
+> S. Pokutta "The Frank-Wolfe algorithm: a short introduction" (2023), preprint, https://arxiv.org/abs/2311.05313
 
 It replaces the original test implemented in the AdaptiveZerothOrder line search based on:
 > Pedregosa, F., Negiar, G., Askari, A., and Jaggi, M. (2020). "Linearly convergent Frank–Wolfe with backtracking line-search", Proceedings of AISTATS.

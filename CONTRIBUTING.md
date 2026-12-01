@@ -20,7 +20,7 @@ the [documentation](https://zib-iol.github.io/FrankWolfe.jl/dev/) for more detai
 If your question is related to Julia, its syntax or tooling, the best places to get help will be tied to the Julia community,
 see [the Julia community page](https://julialang.org/community/) for a number of communication channels (Slack, Zulip, and Discourse being the most active).
 
-For now, the best way to ask a question is to file an issue or reach out to [Mathieu Besançon](https://github/matbesancon) or [Sebastian Pokutta](https://github.com/pokutta).
+For now, the best way to ask a question is to file an issue or reach out to [Mathieu Besançon](https://github.com/matbesancon) or [Sebastian Pokutta](https://github.com/pokutta).
 You can also ask your question on [discourse.julialang.org](https://discourse.julialang.org) in the optimization topic or on the Julia Slack
 on `#mathematical-optimization`, see [the Julia community page](https://julialang.org/community/) to gain access.
 
@@ -51,7 +51,7 @@ Do not run the formatter on the whole repository except if your PR is specifical
 
 The documentation can be improved by changing the files in `docs/src`,
 for example to add a section in the documentation, expand a paragraph or add a plot.
-The documentation attached to a given type of function can be modified in the source files directly, it appears above the function / type / thingy you try to document
+The documentation attached to a given type or function can be modified in the source files directly, it appears above the function / type / thingy you try to document
 with three double quotation marks like this:
 ```julia
 """
@@ -70,8 +70,8 @@ A test would be added in a file in the `test/` folder, for which the entry point
 The `examples/` folder features several examples covering different problem settings and algorithms.
 The examples are expected to run with the same environment and dependencies as the tests using
 [TestEnv](https://github.com/JuliaTesting/TestEnv.jl).
-If the example is lightweight enough, it can be added to the `docs/src/examples/` folder which generates
-pages for the documentation based on Literate.jl.
+If the example is lightweight enough, it can be added to the `examples/` folder as a `docs_*.jl` file, from which
+a page of the documentation is generated with Literate.jl.
 
 ### Provide a new feature
 

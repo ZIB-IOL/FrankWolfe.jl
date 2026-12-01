@@ -93,7 +93,7 @@ end
 LMO with feasible set being the K-norm ball in the sense of
 [2010.07243](https://arxiv.org/abs/2010.07243),
 i.e., the convex hull over the union of an
-L_1-ball with radius τ and an L_∞-ball with radius τ/K:
+`L_1`-ball with radius `τ` and an `L_∞`-ball with radius `τ/K`:
 ```
 C_{K,τ} = conv { B_1(τ) ∪ B_∞(τ / K) }
 ```

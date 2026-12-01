@@ -314,6 +314,7 @@ end
 
 """
     BlockSelectionLMO(blocks, lmos)
+
 A linear minimization oracle that calls only on the specified blocks.
 
 # Arguments

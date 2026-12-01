@@ -1,12 +1,12 @@
-using FrankWolfe
-using LinearAlgebra
-using LaTeXStrings
-using Plots
-
 # # FrankWolfe for scaled, shifted ``\ell^1`` and ``\ell^{\infty}`` norm balls
 
 # In this example, we run the vanilla FrankWolfe algorithm on a scaled and shifted ``\ell^1`` and ``\ell^{\infty}`` norm ball, using the `DiamondLMO`
 # and `BoxLMO` LMOs. We shift both onto the point ``(1,0)`` and then scale them by a factor of ``2`` along the x-axis. We project the point ``(2,1)`` onto the polytopes.
+
+using FrankWolfe
+using LinearAlgebra
+using LaTeXStrings
+using Plots
 
 n = 2
 

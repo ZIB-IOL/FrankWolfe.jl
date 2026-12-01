@@ -255,11 +255,11 @@ function compute_dual_solution(
 end
 
 """
-    UnitHyperSimplexLMO(radius)
+    UnitHyperSimplexLMO(K, radius)
 
 Represents the scaled unit hypersimplex of radius τ, the convex hull of vectors `v` such that:
-- v_i ∈ {0, τ}
-- ||v||_0 ≤ k
+- `v_i ∈ {0, τ}`
+- `||v||_0 ≤ K`
 
 Equivalently, this is the intersection of the K-sparse polytope and the nonnegative orthant.
 """
@@ -332,8 +332,8 @@ end
     HyperSimplexLMO(K, radius)
 
 Represents the scaled hypersimplex of radius τ, the convex hull of vectors `v` such that:
-- v_i ∈ {0, τ}
-- ||v||_0 = k
+- `v_i ∈ {0, τ}`
+- `||v||_0 = K`
 
 Equivalently, this is the convex hull of the vertices of the K-sparse polytope lying in the nonnegative orthant.
 """

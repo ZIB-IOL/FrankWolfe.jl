@@ -149,8 +149,8 @@ println() #hide
 # ## Faster active set for quadratic functions
 
 # A first acceleration can be obtained by using the active set specialized for the quadratic objective function,
-# whose gradient is here ``x-p``, explaining the hessian and linear part provided as arguments.
-# The speedup is obtained by pre-computing some scalar products to quickly obtained, in each iteration,
+# whose gradient is here ``x-p``, explaining the Hessian and linear part provided as arguments.
+# The speedup is obtained by pre-computing some scalar products to quickly obtain, in each iteration,
 # the best and worst atoms currently in the active set.
 
 FrankWolfe.blended_pairwise_conditional_gradient(

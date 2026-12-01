@@ -227,7 +227,7 @@ Spectrahedron defined on square symmetric matrices as:
 `F_k = conv{VVᵀ, VᵀV = I_k}`
 
 Source: [V.Q. Vu, J. Cho, J. Lei, K. Rohe](https://papers.nips.cc/paper_files/paper/2013/hash/81e5f81db77c596492e6f1a5a792ed53-Abstract.html)
-[Dattorro, Convex optimization & euclidean distance geometry, 2.3.2](https://web.stanford.edu/group/SOL/Books/0976401304.pdf).
+[Dattorro, Convex optimization & Euclidean distance geometry, 2.3.2](https://web.stanford.edu/group/SOL/Books/0976401304.pdf).
 """
 struct FantopeLMO{LinearAlgebraBackend,NT} <: FrankWolfe.LinearMinimizationOracle
     k::Int
