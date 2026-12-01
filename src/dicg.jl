@@ -31,7 +31,7 @@ dicg_maximum_step(lmo, direction, x)
     decomposition_invariant_conditional_gradient(f, grad!, lmo, x0; kwargs...)
 
 Implements the Decomposition-Invariant Conditional Gradient from:
-Garber, Ofer (2016), Linear-memory and decomposition-invariant linearly convergent conditional gradient algorithm for structured polytopes.
+Garber, Meshi (2016), Linear-memory and decomposition-invariant linearly convergent conditional gradient algorithm for structured polytopes.
 The algorithm performs pairwise steps with the away direction computed by calls to a modified linear oracle, see [`FrankWolfe.is_decomposition_invariant_oracle`](@ref) for the extended linear minimization oracle interface required.
 
 $COMMON_ARGS
@@ -592,7 +592,7 @@ function blended_decomposition_invariant_conditional_gradient(
 end
 
 """
-Search for both lazified FW vertex and in-face vetex in strong version.
+Search for both lazified FW vertex and in-face vertex in strong version.
 Otherwise, only search for the lazified FW vertex.
 """
 function lazy_standard_dicg_step(

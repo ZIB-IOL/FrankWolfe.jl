@@ -36,22 +36,22 @@ const DEFAULT_BOOST_REFINEMENT_STEPS = 20  # Max refinement iterations
 """
     _dca_linearized_objective(x, f, g_value_at_xt, grad_g_at_xt, grad_g_dot_xt)
 
-Compute the DCA linearized objective function m(x) = f(x) - g(x_t) - ⟨∇g(x_t), x - x_t⟩.
+Compute the DCA linearized objective function `m(x) = f(x) - g(x_t) - ⟨∇g(x_t), x - x_t⟩`.
 
 This is mathematically equivalent to:
-m(x) = f(x) - g(x_t) - ⟨∇g(x_t), x⟩ + ⟨∇g(x_t), x_t⟩
+`m(x) = f(x) - g(x_t) - ⟨∇g(x_t), x⟩ + ⟨∇g(x_t), x_t⟩`
 
-where the terms g(x_t) and ⟨∇g(x_t), x_t⟩ are constants for the optimization.
+where the terms `g(x_t)` and `⟨∇g(x_t), x_t⟩` are constants for the optimization.
 
 # Arguments
 - `x`: Current point where to evaluate the function
-- `f`: Original convex function f
-- `g_value_at_xt`: Precomputed value g(x_t)  
-- `grad_g_at_xt`: Precomputed gradient ∇g(x_t)
-- `grad_g_dot_xt`: Precomputed dot product ⟨∇g(x_t), x_t⟩
+- `f`: Original convex function `f`
+- `g_value_at_xt`: Precomputed value `g(x_t)`
+- `grad_g_at_xt`: Precomputed gradient `∇g(x_t)`
+- `grad_g_dot_xt`: Precomputed dot product `⟨∇g(x_t), x_t⟩`
 
 # Returns
-- Value of the linearized objective m(x)
+- Value of the linearized objective `m(x)`
 """
 function _dca_linearized_objective(x, f, g_value_at_xt, grad_g_at_xt, grad_g_dot_xt)
     return f(x) - g_value_at_xt - dot(grad_g_at_xt, x) + grad_g_dot_xt
@@ -60,16 +60,16 @@ end
 """
     _dca_linearized_gradient!(storage, x, grad_f!, grad_g_at_xt)
 
-Compute the gradient of the DCA linearized objective: ∇m(x) = ∇f(x) - ∇g(x_t).
+Compute the gradient of the DCA linearized objective: `∇m(x) = ∇f(x) - ∇g(x_t)`.
 
 # Arguments
 - `storage`: Pre-allocated array to store the gradient result
-- `x`: Point where to evaluate the gradient  
-- `grad_f!`: Gradient function for f (modifies storage in-place)
-- `grad_g_at_xt`: Precomputed gradient ∇g(x_t) (constant for the subproblem)
+- `x`: Point where to evaluate the gradient
+- `grad_f!`: Gradient function for `f` (modifies `storage` in-place)
+- `grad_g_at_xt`: Precomputed gradient `∇g(x_t)` (constant for the subproblem)
 
 # Side Effects
-- Modifies `storage` to contain ∇m(x) = ∇f(x) - ∇g(x_t)
+- Modifies `storage` to contain `∇m(x) = ∇f(x) - ∇g(x_t)`
 """
 function _dca_linearized_gradient!(storage, x, grad_f!, grad_g_at_xt)
     grad_f!(storage, x)         # storage ← ∇f(x) 
@@ -82,13 +82,13 @@ end
 
 Simple line search for the boosted DCA variant to find optimal convex combination.
 
-Finds α* ∈ [0,1] that minimizes φ(α·x_new + (1-α)·x_old) where φ is the original
+Finds `α* ∈ [0,1]` that minimizes `φ(α·x_new + (1-α)·x_old)` where `φ` is the original
 objective function. Uses coarse grid search followed by local refinement.
 
 # Arguments
-- `objective_function`: Original objective φ(x) = f(x) - g(x)
-- `x_old`: Previous iterate x_t
-- `x_new`: New iterate from DCA subproblem  
+- `objective_function`: Original objective `φ(x) = f(x) - g(x)`
+- `x_old`: Previous iterate `x_t`
+- `x_new`: New iterate from DCA subproblem
 - `max_iter`: Maximum refinement iterations (default: 20)
 - `shrink_factor`: Step size reduction factor (default: 0.5)
 - `min_step`: Minimum step size for refinement (default: 1e-6)
@@ -159,25 +159,26 @@ end
 Create a callback function that implements early stopping for DCA subproblems.
 
 The early stopping criterion is based on the DCA optimality condition:
+
     m(x) ≤ φ(x_t) - ⟨∇m(x), x - v⟩
 
 where:
-- m(x) is the linearized objective function
-- φ(x_t) = f(x_t) - g(x_t) is the original objective at x_t  
-- x is the current iterate in the Frank-Wolfe subproblem
-- v is the Frank-Wolfe vertex (extreme point)
+- `m(x)` is the linearized objective function
+- `φ(x_t) = f(x_t) - g(x_t)` is the original objective at `x_t`
+- `x` is the current iterate in the Frank-Wolfe subproblem
+- `v` is the Frank-Wolfe vertex (extreme point)
 
 # Arguments
 - `wrapped_callback`: Optional callback to wrap (can be `nothing`)
-- `linearized_obj`: Linearized objective function m(x)
-- `grad_linearized_obj!`: Gradient of linearized objective ∇m(x)
-- `phi_value_at_xt`: Value φ(x_t) = f(x_t) - g(x_t), constant for the subproblem
+- `linearized_obj`: Linearized objective function `m(x)`
+- `grad_linearized_obj!`: Gradient of linearized objective `∇m(x)`
+- `phi_value_at_xt`: Value `φ(x_t) = f(x_t) - g(x_t)`, constant for the subproblem
 
 # Returns
 - Callback function that returns `false` (stop) if criterion is satisfied, `true` otherwise
 
 # Mathematical Note
-The criterion can be rearranged as: m(x) + ⟨∇m(x), x - v⟩ ≤ φ(x_t)
+The criterion can be rearranged as: `m(x) + ⟨∇m(x), x - v⟩ ≤ φ(x_t)`.
 This checks if the current point satisfies the DCA stationarity condition.
 """
 function make_dca_early_stopping_callback(wrapped_callback, linearized_obj, _, phi_value_at_xt)
@@ -209,20 +210,20 @@ end
 """
     dca_fw(f, grad_f!, g, grad_g!, lmo, x0; kwargs...)
 
-Difference of Convex Algorithm with Frank-Wolfe (DCA-FW) for minimizing φ(x) = f(x) - g(x).
+Difference of Convex Algorithm with Frank-Wolfe (DCA-FW) for minimizing `φ(x) = f(x) - g(x)`.
 
 This algorithm solves non-convex optimization problems where the objective can be
 written as the difference of two convex functions. At each iteration, it:
 
-1. Linearizes the concave part g around the current point x_t
-2. Solves the convex subproblem min_x f(x) - ⟨∇g(x_t), x⟩ using Frank-Wolfe  
-3. Updates x_{t+1} to the subproblem solution
+1. Linearizes the concave part `g` around the current point `x_t`
+2. Solves the convex subproblem `min_x f(x) - ⟨∇g(x_t), x⟩` using Frank-Wolfe
+3. Updates `x_{t+1}` to the subproblem solution
 
 # Algorithm Parameters
 - `f`: Convex function (differentiable)
-- `grad_f!`: In-place gradient of f  
-- `g`: Convex function (differentiable) - will be subtracted from f
-- `grad_g!`: In-place gradient of g
+- `grad_f!`: In-place gradient of `f`
+- `g`: Convex function (differentiable) - will be subtracted from `f`
+- `grad_g!`: In-place gradient of `g`
 - `lmo`: Linear Minimization Oracle for the constraint set
 - `x0`: Initial point (must be feasible)
 
@@ -245,9 +246,9 @@ written as the difference of two convex functions. At each iteration, it:
 - `timeout`: Maximum wall-clock time in seconds (default: Inf)
 
 # Memory Management
-- `memory_mode`: InplaceEmphasis() or OutplaceEmphasis() (default: InplaceEmphasis())
+- `memory_mode`: `InplaceEmphasis()` or `OutplaceEmphasis()` (default: `InplaceEmphasis()`)
 - `grad_f_workspace`: Pre-allocated gradient workspace (optional)
-- `grad_g_workspace`: Pre-allocated gradient workspace (optional) 
+- `grad_g_workspace`: Pre-allocated gradient workspace (optional)
 - `effective_grad_workspace`: Pre-allocated effective gradient workspace (optional)
 
 # Advanced Options
@@ -258,21 +259,22 @@ written as the difference of two convex functions. At each iteration, it:
 
 # Returns
 Named tuple with:
-- `x`: Final iterate x_T
-- `primal`: Final objective value φ(x_T) = f(x_T) - g(x_T)  
+- `x`: Final iterate `x_T`
+- `primal`: Final objective value `φ(x_T) = f(x_T) - g(x_T)`
 - `dca_gap`: Final DCA gap estimate
 - `iterations`: Number of outer iterations performed
 - `status`: `ExecutionStatus` with which the algorithm terminated
-- `traj_data`: Trajectory data (if trajectory=true)
+- `traj_data`: Trajectory data (if `trajectory=true`)
 
 # DCA Gap Definition
 The DCA gap is defined as:
+
     DCA_gap = φ(x_t) - m(x_{t+1}) + FW_gap(x_{t+1})
 
 where:
-- φ(x_t) = f(x_t) - g(x_t) is the original objective at current point
-- m(x_{t+1}) is the linearized objective at the new point  
-- FW_gap(x_{t+1}) is the Frank-Wolfe gap at the new point
+- `φ(x_t) = f(x_t) - g(x_t)` is the original objective at the current point
+- `m(x_{t+1})` is the linearized objective at the new point
+- `FW_gap(x_{t+1})` is the Frank-Wolfe gap at the new point
 
 This gap measures progress toward DCA stationarity and converges to 0.
 

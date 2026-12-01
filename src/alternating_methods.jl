@@ -35,9 +35,9 @@ end
 
 Alternating Linear Minimization minimizes the objective `f` over the intersections of the feasible domains specified by `lmos`.
 The tuple `x0` defines the initial points for each domain.
-Returns a tuple `(x, v, primal, dual_gap, dist2, traj_data)` with:
-- `x` cartesian product of final iterates
-- `v` cartesian product of last vertices of the LMOs
+Returns a named tuple `(; x, v, primal, dual_gap, dist2, status, traj_data)` with:
+- `x` Cartesian product of final iterates
+- `v` Cartesian product of last vertices of the LMOs
 - `primal` primal value `f(x)`
 - `dual_gap` final Frank-Wolfe gap
 - `status` is the termination status
@@ -230,11 +230,11 @@ end
     alternating_projections(lmos::NTuple{N,LinearMinimizationOracle}, x0; ...) where {N}
 
 Computes a point in the intersection of feasible domains specified by `lmos`.
-Returns a named tuple `(; x, v, dual_gap, dist2, status, traj_data)` with:
-- `x` cartesian product of final iterates
-- `v` cartesian product of last vertices of the LMOs
+Returns a named tuple `(; x, v, primal, dual_gap, status, traj_data)` with:
+- `x` Cartesian product of final iterates
+- `v` Cartesian product of last vertices of the LMOs
+- `primal` is 1/2 of the sum of squared, pairwise distances between iterates
 - `dual_gap` final Frank-Wolfe gap
-- `dist2` is 1/2 * sum of squared, pairwise distances between iterates
 - `status` the ExecutionStatus of the algorithm
 - `traj_data` vector of trajectory information.
 """

@@ -10,7 +10,7 @@ so that the gradient is `∇f(x)=Ax+b`.
 
 This active set stores an inner `active_set` that keeps track of the current set of vertices and convex decomposition.
 It therefore delegates all update, deletion, and addition operations to this inner active set.
-The `weight`, `atoms`, and `x` fields should only be accessed to read and are effectively the same objects as those in the inner active set.
+The `weights`, `atoms`, and `x` fields should only be accessed to read and are effectively the same objects as those in the inner active set.
 The flag `wolfe_step` determines whether to use a Wolfe step from the min-norm point algorithm or the normal direct solve.
 The Wolfe step solves the auxiliary subproblem over the affine hull of the current active set (instead of the convex hull).
 
@@ -256,7 +256,7 @@ end
 # generic quadratic with quadratic information provided
 
 """
-    solve_quadratic_activeset_lp!(as::ActiveSetQuadraticLinearSolve{AT, R, IT, H}))
+    solve_quadratic_activeset_lp!(as::ActiveSetQuadraticLinearSolve{AT, R, IT, H})
 
 Solves the auxiliary LP over the current active set.
 The method is specialized by type `H` of the Hessian matrix `A`.

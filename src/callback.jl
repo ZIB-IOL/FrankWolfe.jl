@@ -17,7 +17,7 @@ end
 """
     print_callback(state,storage)
 
-Handles formating of the callback state into a table format with consistent length independent of state values.
+Handles formatting of the callback state into a table format with consistent length independent of state values.
 """
 function print_callback(data, format_string; print_header=false, print_footer=false)
     print_formatted(fmt, args...) = @eval @printf($fmt, $(args...))
@@ -44,9 +44,9 @@ end
 """
     make_print_callback(callback, print_iter, headers, format_string, format_state)
 
-Default verbose callback for fw_algorithms, that wraps around previous callback.
-Prints the state to the console after print_iter iterations.
-If the callback to be wrapped is of type nothing, always return true to enforce boolean output for non-nothing callbacks.
+Default verbose callback for Frank-Wolfe algorithms, that wraps around previous callback.
+Prints the state to the console after `print_iter` iterations.
+If the callback to be wrapped is `nothing`, always return true to enforce boolean output for non-nothing callbacks.
 """
 function make_print_callback(callback, print_iter, headers, format_string, format_state)
     return function callback_with_prints(state, args...)
@@ -123,11 +123,11 @@ end
 """
     make_trajectory_callback(callback, traj_data)
 
-Default trajectory logging callback for fw_algorithms, that wraps around previous callback.
+Default trajectory logging callback for Frank-Wolfe algorithms, that wraps around previous callback.
 Adds the state to the storage variable.
 The state data is only the 5 first fields, usually:
-`(t, primal, dual, dual_gap, time)`
-If the callback to be wrapped is of type nothing, always return true to enforce boolean output for non-nothing callbacks.
+`(t, primal, dual, dual_gap, time)`.
+If the callback to be wrapped is `nothing`, always return true to enforce boolean output for non-nothing callbacks.
 """
 function make_trajectory_callback(callback, traj_data::Vector)
     return function callback_with_trajectory(state, args...)

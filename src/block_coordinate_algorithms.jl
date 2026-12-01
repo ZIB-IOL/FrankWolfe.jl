@@ -11,7 +11,7 @@ abstract type BlockCoordinateUpdateOrder end
     select_update_indices(::BlockCoordinateUpdateOrder, s::CallbackState, dual_gaps)
 
 Returns a list of lists of the block indices.
-Each sublist represents one round of updates in an iteration. The indices in a list show which blocks should be updated parallely in one round.
+Each sublist represents one round of updates in an iteration. The indices in a list show which blocks should be updated in parallel in one round.
 For example, a full update is given by `[1:l]` and a blockwise update by `[[i] for i=1:l]`, where `l` is the number of blocks.
 """
 function select_update_indices end
@@ -33,7 +33,7 @@ CyclicUpdate() = CyclicUpdate(-1)
 
 """
 The stochastic update initiates a sequence of update rounds.
-In each round only one block is updated. The order of the blocks is a randomly permutated.
+In each round only one block is updated. The order of the blocks is a random permutation.
 """
 struct StochasticUpdate <: BlockCoordinateUpdateOrder
     limit::Int
@@ -42,8 +42,8 @@ end
 StochasticUpdate() = StochasticUpdate(-1)
 
 """
-The dual gap order initiates one round of `ļimit` many updates.
-The according blocks are sampled with probabilties proportional to their respective dual gaps.
+The dual gap order initiates one round of `limit` many updates.
+The corresponding blocks are sampled with probabilities proportional to their respective dual gaps.
 """
 struct DualGapOrder <: BlockCoordinateUpdateOrder
     limit::Int
@@ -52,8 +52,8 @@ end
 DualGapOrder() = DualGapOrder(-1)
 
 """
-The dual progress order initiates one round of `ļimit` many updates.
-The according blocks are sampled with probabilties proportional to their respective dual progress.
+The dual progress order initiates one round of `limit` many updates.
+The corresponding blocks are sampled with probabilities proportional to their respective dual progress.
 """
 mutable struct DualProgressOrder <: BlockCoordinateUpdateOrder
     limit::Int
@@ -68,19 +68,19 @@ DualProgressOrder(i::Int64) = DualProgressOrder(i, [], [], [])
 """
 The Lazy update order is discussed in "Flexible block-iterative
 analysis for the Frank-Wolfe algorithm," by Braun, Pokutta, &
-Woodstock (2024). 
-'lazy_block' is an index of a computationally expensive block to
+Woodstock (2024).
+`lazy_block` is an index of a computationally expensive block to
 update;
-'refresh_rate' describes the frequency at which we perform
+`refresh_rate` describes the frequency at which we perform
 a full activation; and
-'block_size' describes the number of "faster" blocks
-(i.e., those excluding 'lazy_block') activated (chosen
+`block_size` describes the number of "faster" blocks
+(i.e., those excluding `lazy_block`) activated (chosen
 uniformly at random) during each
 of the "faster" iterations; for more detail, see the
-article. If  'block_size' is unspecified, this defaults to
-1. 
+article. If `block_size` is unspecified, this defaults to 1.
+
 Note: This methodology is currently only proven to work
-with 'FrankWolfe.Shortstep' linesearches and a (not-yet
+with `FrankWolfe.Shortstep` line searches and a (not-yet
 implemented) adaptive method; see the article for details.
 """
 struct LazyUpdate <: BlockCoordinateUpdateOrder
@@ -238,7 +238,7 @@ abstract type UpdateStep end
     
 Executes one iteration of the defined [`FrankWolfe.UpdateStep`](@ref) and updates the iterate `x` implicitly.
 The function returns a tuple `(dual_gap, v, d, gamma, step_type)`:
-- `dual_gap` is the updated FrankWolfe gap
+- `dual_gap` is the updated Frank-Wolfe gap
 - `v` is the used vertex
 - `d` is the update direction
 - `gamma` is the applied step-size
@@ -469,9 +469,9 @@ $COMMON_KWARGS
 
 # Return
 
-The method returns a tuple `(x, v, primal, dual_gap, traj_data)` with:
-- `x` cartesian product of final iterates
-- `v` cartesian product of last vertices of the LMOs
+The method returns a named tuple `(; x, v, primal, dual_gap, status, traj_data)` with:
+- `x` Cartesian product of final iterates
+- `v` Cartesian product of last vertices of the LMOs
 - `primal` primal value `f(x)`
 - `dual_gap` final Frank-Wolfe gap
 - `status` the termination status
@@ -790,7 +790,7 @@ Adaptive block coordinate Frank-Wolfe.
 
 # Arguments
 - `f::Function`: The objective function to minimize.
-- `grad!: The gradient of the objective function.
+- `grad!`: The gradient of the objective function.
 - `lmos::NTuple{N, FrankWolfe.LinearMinimizationOracle}`: The linear minimization oracles to use.
 - `x0::FrankWolfe.BlockVector`: The initial point.
 - `initial_blocks::Vector{Int}`: The initial blocks to update.
@@ -801,7 +801,7 @@ Adaptive block coordinate Frank-Wolfe.
 - `tau::Real`: The tau parameter for the line search.
 - `L_max::Real`: The maximum value of the Lipschitz constant.
 - `L_est::Real`: The estimated value of the Lipschitz constant.
-- `kwargs...`: Additional keyword arguments to pass to the FrankWolfe.frank_wolfe function.
+- `kwargs...`: Additional keyword arguments to pass to the `FrankWolfe.frank_wolfe` function.
 """
 function adaptive_block_coordinate_frank_wolfe(f, grad!, lmo::FrankWolfe.ProductLMO, x0; kwargs...)
     return adaptive_block_coordinate_frank_wolfe(f, grad!, lmo.lmos, x0; kwargs...)

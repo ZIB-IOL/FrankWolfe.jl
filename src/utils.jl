@@ -23,7 +23,7 @@ function muladd_memory_mode(memory_mode::MemoryEmphasis, d, x, v)
 end
 
 """
-    (memory_mode::MemoryEmphasis, x, gamma::Real, d)
+    muladd_memory_mode(memory_mode::MemoryEmphasis, x, gamma::Real, d)
 
 Performs `x = x - gamma * d` in-place or not depending on MemoryEmphasis
 """
@@ -32,7 +32,7 @@ function muladd_memory_mode(memory_mode::MemoryEmphasis, x, gamma::Real, d)
 end
 
 """
-    (memory_mode::MemoryEmphasis, storage, x, gamma::Real, d)
+    muladd_memory_mode(memory_mode::MemoryEmphasis, storage, x, gamma::Real, d)
 
 Performs `storage = x - gamma * d` in-place or not depending on MemoryEmphasis
 """

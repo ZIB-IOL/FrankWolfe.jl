@@ -242,7 +242,7 @@ end
 """
     get_active_set_iterate(active_set)
 
-Return the current iterate corresponding. Does not recompute it.
+Return the current iterate corresponding to the active set. Does not recompute it.
 """
 function get_active_set_iterate(active_set)
     return active_set.x
@@ -459,8 +459,8 @@ end
 Base.length(storage::DeletedVertexStorage) = length(storage.storage)
 
 """
-Computes the linear minimizer in the direction on the precomputed_set.
-Precomputed_set stores the vertices computed as extreme points v in each iteration.
+Computes the linear minimizer in the direction on the `pre_computed_set`.
+`pre_computed_set` stores the vertices computed as extreme points `v` in each iteration.
 """
 function pre_computed_set_argminmax(lmo, pre_computed_set, direction, x; strong_lazification=false)
     val = convert(eltype(direction), Inf)

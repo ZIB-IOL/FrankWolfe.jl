@@ -19,7 +19,7 @@ using Polyhedra
 using Plots
 
 # We can then define the objective function,
-# here the squared distance to a point in the place, and its in-place gradient.
+# here the squared distance to a point in the plane, and its in-place gradient.
 
 n = 2
 y = [3.2, 0.5]
@@ -161,7 +161,7 @@ scatter!(
     color=last(colors),
 )
 
-# plot chosen vertices
+## plot chosen vertices
 scatter!([vertices[1][1]], [vertices[1][2]], m=:diamond, markersize=6, color=colors[1], label="v_1")
 scatter!(
     [vertices[2][1]],

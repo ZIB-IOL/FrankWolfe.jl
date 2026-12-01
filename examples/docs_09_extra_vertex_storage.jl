@@ -38,7 +38,7 @@ x0 = FrankWolfe.compute_extreme_point(lmo, randn(n));
 # `FrankWolfe` offers a simple `FrankWolfe.DeletedVertexStorage` storage type
 # which has as parameter `return_kth`, the number of good directions to find before returning the best.
 # `return_kth` larger than the number of vertices means that the best-aligned vertex will be found.
-# `return_kth = 1` means the first acceptable vertex (with the specified threhsold) is returned.
+# `return_kth = 1` means the first acceptable vertex (with the specified threshold) is returned.
 #
 # See [`FrankWolfe.DeletedVertexStorage`](@ref)
 

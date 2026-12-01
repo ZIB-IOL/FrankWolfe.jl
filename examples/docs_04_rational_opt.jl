@@ -28,11 +28,11 @@ function grad!(storage, x)
 end
 nothing #hide
 
-# pick feasible region
-# radius needs to be integer or rational
+## pick feasible region
+## radius needs to be integer or rational
 lmo = FrankWolfe.ProbabilitySimplexLMO{Rational{BigInt}}(1)
 
-# compute some initial vertex
+## compute some initial vertex
 x0 = FrankWolfe.compute_extreme_point(lmo, zeros(n));
 
 x, v, primal, dual_gap, status, trajectory = FrankWolfe.frank_wolfe(
@@ -65,4 +65,4 @@ println("\nOutput type of solution: ", eltype(x))
     memory_mode=FrankWolfe.OutplaceEmphasis(),
 );
 
-# Note: at the last step, we exactly close the gap, finding the solution 1//n * ones(n)
+# Note: at the last step, we exactly close the gap, finding the solution `1//n * ones(n)`

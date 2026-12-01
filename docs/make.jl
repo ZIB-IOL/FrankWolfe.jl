@@ -78,7 +78,8 @@ open(joinpath(generated_path, "index.md"), "w") do io
     )
     # Write the contents out below the meta block
     for line in eachline(joinpath(dirname(@__DIR__), "README.md"))
-        println(io, line)
+        # GitHub inline math $`...`$ is written as $...$ for Documenter
+        println(io, replace(line, r"\$`([^`]*)`\$" => s"$\1$"))
     end
 end
 

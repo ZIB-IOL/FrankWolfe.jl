@@ -5,7 +5,7 @@
 # S = \{X \in \mathbb{S}_+^n, Tr(X) = 1\}
 # ```
 # with $\mathbb{S}_+^n$ the set of positive semidefinite matrices.
-# Linear optimization with symmetric objective $D$ over the spetraplex consists in computing the
+# Linear optimization with symmetric objective $D$ over the spectraplex consists in computing the
 # leading eigenvector of $D$.
 #
 # The package also exposes `UnitSpectrahedronLMO` which corresponds to the feasible set:
@@ -54,7 +54,7 @@ function grad!(storage, X)
 end
 nothing #hide
 
-# Note that the `ensure_symmetry = false` argument to `SpectraplexLMO`.
+# Note the `ensure_symmetry = false` argument to `SpectraplexLMO`.
 # It skips an additional step making the used direction symmetric.
 # It is not necessary when the gradient is a `LinearAlgebra.Symmetric` (or more rarely a `LinearAlgebra.Diagonal` or `LinearAlgebra.UniformScaling`).
 
