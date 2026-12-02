@@ -220,6 +220,32 @@ end
     @test v_zero_MOI[1, 4] == 0
 end
 
+@testset "Blended DICG pairwise step stays in the current face" begin
+    lmo = FrankWolfe.ProbabilitySimplexLMO(1.0)
+    x0 = sparsevec([0.5, 0.5, 0.0])
+    gradient = [0.0, 2.0, -1.0]
+    f(x) = dot(gradient, x)
+    grad!(storage, x) = copyto!(storage, gradient)
+
+    function check_pairwise_step(state, args...)
+        if state.step_type == FrankWolfe.ST_LAST
+            return true
+        end
+        @test state.step_type == FrankWolfe.ST_PAIRWISE
+        @test state.d == [-1, 1, 0]
+        return false
+    end
+
+    result = FrankWolfe.blended_decomposition_invariant_conditional_gradient(
+        f,
+        grad!,
+        lmo,
+        x0;
+        callback=check_pairwise_step,
+    )
+    @test result.status == FrankWolfe.STATUS_INTERRUPTED
+end
+
 @testset "DICG standard run" begin
     n = 100
     xref = fill(0.4, n)

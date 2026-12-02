@@ -483,7 +483,7 @@ function blended_decomposition_invariant_conditional_gradient(
                 step_type = ST_DUALSTEP
             elseif inface_gap >= phi_value / sparsity_control # in-face step
                 step_type = ST_PAIRWISE
-                d = muladd_memory_mode(memory_mode, d, a, v)
+                d = muladd_memory_mode(memory_mode, d, a, v_inface)
                 gamma_max = dicg_maximum_step(lmo, d, x)
             else # global FW step
                 step_type = ST_REGULAR
