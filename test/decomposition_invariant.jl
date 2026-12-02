@@ -227,12 +227,13 @@ end
     f(x) = dot(gradient, x)
     grad!(storage, x) = copyto!(storage, gradient)
 
-    function check_pairwise_step(state, args...)
+    function check_pairwise_step(state, away, vertex)
         if state.step_type == FrankWolfe.ST_LAST
             return true
         end
         @test state.step_type == FrankWolfe.ST_PAIRWISE
-        @test state.d == [-1, 1, 0]
+        @test state.v == vertex == [1, 0, 0]
+        @test state.d == away - vertex == [-1, 1, 0]
         return false
     end
 
