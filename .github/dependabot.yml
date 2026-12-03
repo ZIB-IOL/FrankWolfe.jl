@@ -22,6 +22,17 @@ updates:
         patterns:
           - "DynamicPolynomials"
           - "MultivariatePolynomials"
+      # JuMP and the solver wrappers needed a breaking release for MOI 0.10
+      # and 1.0, and Polyhedra one for JuMP 0.23
+      mathoptinterface:
+        patterns:
+          - "MathOptInterface"
+          - "JuMP"
+          - "Clarabel"
+          - "GLPK"
+          - "HiGHS"
+          - "SCS"
+          - "Polyhedra"
       # test-only packages from [extras] in one PR; [deps] and [weakdeps]
       # outside the groups above change what users can install, so they keep
       # one PR per package
