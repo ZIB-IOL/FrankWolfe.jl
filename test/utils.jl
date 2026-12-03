@@ -276,6 +276,14 @@ end
     @test search() ≈ c
 end
 
+@testset "Adaptive gradient storage has the type of the gradient" begin
+    # starting from a one-hot vertex gives a sparse iterate, while the gradient is dense
+    x = sparsevec([1], [1.0], 3)
+    gradient = zeros(3)
+    workspace = FrankWolfe.build_linesearch_workspace(FrankWolfe.Adaptive(), x, gradient)
+    @test workspace.gradient_storage isa Vector{Float64}
+end
+
 @testset "Momentum tests" begin
     it = FrankWolfe.ExpMomentumIterator()
     it.num = 0
