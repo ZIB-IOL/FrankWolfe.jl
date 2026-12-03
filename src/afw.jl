@@ -504,7 +504,8 @@ function lazy_afw_step(
                 vertex = v
                 away_step_taken = false
                 fw_step_taken = true
-                index = -1
+                # if the vertex is already an atom, increase its weight instead of adding a copy
+                index = find_atom(active_set, v, gradient, v_loc, grad_dot_lazy_fw_vertex)
             else # Lower our expectation for progress.
                 step_type = ST_DUALSTEP
                 phi_value = min(dual_gap, phi_value / 2.0)
@@ -528,7 +529,7 @@ function afw_step(
     d;
     memory_mode::MemoryEmphasis=InplaceEmphasis(),
 )
-    _, _, _, _, a_lambda, a, a_loc = active_set_argminmax(active_set, gradient)
+    _, _, v_loc, v_local_value, a_lambda, a, a_loc = active_set_argminmax(active_set, gradient)
     v = compute_extreme_point(lmo, gradient)
     grad_dot_x = dot(x, gradient)
     away_gap = dot(a, gradient) - grad_dot_x
@@ -540,7 +541,8 @@ function afw_step(
         vertex = v
         away_step_taken = false
         fw_step_taken = true
-        index = -1
+        # if the vertex is already an atom, increase its weight instead of adding a copy
+        index = find_atom(active_set, v, gradient, v_loc, v_local_value)
     elseif dual_gap >= epsilon # and away_gap > dual_gap
         step_type = ST_AWAY
         gamma_max = a_lambda / (1 - a_lambda)
