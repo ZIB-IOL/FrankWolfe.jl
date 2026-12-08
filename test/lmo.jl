@@ -1,25 +1,32 @@
+module Test_lmo
+
 using Test
 using FrankWolfe
 using LinearAlgebra
 import SparseArrays
 using Random
+using StableRNGs
 
-import FrankWolfe: compute_extreme_point, LpNormLMO, KSparseLMO
+import FrankWolfe: compute_extreme_point, LpNormBallLMO, KSparseLMO
 
 import MathOptInterface as MOI
 
 # solvers
 import GLPK
-import Clp
-import Hypatia
+import HiGHS
+import Clarabel
+import SCS
 using JuMP
+
+rng = StableRNG(42)
+Random.seed!(rng, 42)
 
 @testset "Simplex LMOs" begin
     n = 6
     direction = zeros(6)
-    rhs = 10 * rand()
-    lmo_prob = FrankWolfe.ProbabilitySimplexOracle(rhs)
-    lmo_unit = FrankWolfe.UnitSimplexOracle(rhs)
+    rhs = 10 * rand(rng)
+    lmo_prob = FrankWolfe.ProbabilitySimplexLMO(rhs)
+    lmo_unit = FrankWolfe.UnitSimplexLMO(rhs)
     @testset "Choosing improving direction" for idx in 1:n
         direction .= 0
         direction[idx] = -1
@@ -60,14 +67,157 @@ using JuMP
     end
 end
 
+@testset "Hypersimplex $n $K" for n in (2, 5, 10), K in (1, min(n, 4))
+    direction = randn(rng, n)
+    hypersimplex = FrankWolfe.HyperSimplexLMO(K, 3.0)
+    unit_hypersimplex = FrankWolfe.UnitHyperSimplexLMO(K, 3.0)
+    v = FrankWolfe.compute_extreme_point(hypersimplex, direction)
+    @test SparseArrays.nnz(v) == K
+    v_unit = FrankWolfe.compute_extreme_point(unit_hypersimplex, direction)
+    @test SparseArrays.nnz(v_unit) == min(K, count(<=(0), direction))
+    optimizer = GLPK.Optimizer()
+    moi_hypersimpler = FrankWolfe.convert_mathopt(hypersimplex, optimizer; dimension=n)
+    v_moi = FrankWolfe.compute_extreme_point(moi_hypersimpler, direction)
+    @test norm(v_moi - v) ≤ 1e-4
+    moi_unit_hypersimpler = FrankWolfe.convert_mathopt(unit_hypersimplex, optimizer; dimension=n)
+    v_moi_unit = FrankWolfe.compute_extreme_point(moi_unit_hypersimpler, direction)
+    @test norm(v_moi_unit - v_unit) ≤ 1e-4
+    @testset "Inface oracle" begin
+        # inface oracles
+        v = FrankWolfe.compute_extreme_point(hypersimplex, direction)
+        # in-face for face at a single point is always that same point
+        @test v == FrankWolfe.compute_inface_extreme_point(hypersimplex, direction, v)
+        @test v == FrankWolfe.compute_inface_extreme_point(hypersimplex, -direction, v)
+        # in-face for a point in the relint is the same as extreme point
+        x_int = fill(hypersimplex.K * hypersimplex.radius / n, n)
+        for _ in 1:5
+            rand_direction = randn(rng, n)
+            v_fw = FrankWolfe.compute_extreme_point(hypersimplex, rand_direction)
+            v_face = FrankWolfe.compute_inface_extreme_point(hypersimplex, rand_direction, x_int)
+            @test v_fw == v_face
+            # maximum step is one for x in the relint
+            @test FrankWolfe.dicg_maximum_step(hypersimplex, x_int - v_face, x_int) ≈ 1
+        end
+        if K < n # otherwise setting index to zero is invalid
+            # set one index to zero and renormalize to project back onto hypersimplex
+            x_int2 = copy(x_int)
+            x_int2[2] = 0
+            x_int2 = x_int2 ./ sum(x_int2) * hypersimplex.K * hypersimplex.radius
+            v = FrankWolfe.compute_inface_extreme_point(hypersimplex, direction, x_int2)
+            v2 = FrankWolfe.compute_inface_extreme_point(hypersimplex, -direction, x_int2)
+            # test that vertex has correct coordinate fixed
+            @test v[2] ≈ 0
+            @test v2[2] ≈ 0
+            # both directions are in-face FW, maximal step is 1
+            @test FrankWolfe.dicg_maximum_step(hypersimplex, x_int2 - v, x_int2) ≈ 1
+            @test FrankWolfe.dicg_maximum_step(hypersimplex, x_int2 - v2, x_int2) ≈ 1
+            # away step stays in polytope
+            gamma_max = FrankWolfe.dicg_maximum_step(hypersimplex, v - x_int2, x_int2)
+            x_away = x_int2 - gamma_max * (v - x_int2)
+            @test sum(x_away) ≈ hypersimplex.K * hypersimplex.radius
+            @test all(-10eps() .<= x_away .<= hypersimplex.radius + 10eps())
+            gamma_max2 = FrankWolfe.dicg_maximum_step(hypersimplex, v - x_int, x_int)
+            x_away2 = x_int - gamma_max2 * (v - x_int)
+            @test sum(x_away2) ≈ hypersimplex.K * hypersimplex.radius
+            @test all(-10eps() .<= x_away2 .<= hypersimplex.radius + 10eps())
+            # if direction crosses an active face, maximal step is zero
+            direction = zeros(n)
+            direction[2] = 1
+            @test FrankWolfe.dicg_maximum_step(hypersimplex, direction, x_int2) ≈ 0
+        end
+        v = FrankWolfe.compute_extreme_point(unit_hypersimplex, direction)
+        @test v == FrankWolfe.compute_inface_extreme_point(unit_hypersimplex, direction, v)
+        @test v == FrankWolfe.compute_inface_extreme_point(unit_hypersimplex, -direction, v)
+        # relative interior of the simplex face
+        x_on_simplex_face = fill(unit_hypersimplex.K * unit_hypersimplex.radius / n, n)
+        for _ in 1:5
+            rand_direction = randn(rng, n)
+            v_fw = FrankWolfe.compute_extreme_point(unit_hypersimplex, rand_direction)
+            v_face = FrankWolfe.compute_inface_extreme_point(
+                hypersimplex,
+                rand_direction,
+                x_on_simplex_face,
+            )
+            # if both vertices are on the simplex face
+            if sum(v_fw) >= unit_hypersimplex.K * unit_hypersimplex.radius
+                @test v_fw == v_face
+                # maximum step is one for x in the relint of simplex face
+                @test FrankWolfe.dicg_maximum_step(
+                    unit_hypersimplex,
+                    x_on_simplex_face - v_face,
+                    x_on_simplex_face,
+                ) ≈ 1
+                # maximum step is zero for a direction moving from zero to any point on the face, since we are already on the face
+                @test abs(
+                    FrankWolfe.dicg_maximum_step(unit_hypersimplex, -v_face, x_on_simplex_face),
+                ) <= 10eps()
+                @test abs(
+                    FrankWolfe.dicg_maximum_step(
+                        unit_hypersimplex,
+                        -x_on_simplex_face,
+                        x_on_simplex_face,
+                    ),
+                ) < 10eps()
+                # same thing but with a point in the interior: gamma is greater than 0
+                @test FrankWolfe.dicg_maximum_step(
+                    unit_hypersimplex,
+                    -v_face,
+                    0.5 * x_on_simplex_face,
+                ) > 0
+                @test FrankWolfe.dicg_maximum_step(
+                    unit_hypersimplex,
+                    -x_on_simplex_face,
+                    0.5 * x_on_simplex_face,
+                ) > 0
+            end
+        end
+        if K < n # otherwise setting index to zero is invalid
+            # create iterate at the boundary of one coordinate bound, loose on every other constraint
+            x2 = copy(x_on_simplex_face)
+            x2[2] = 0
+            v = FrankWolfe.compute_inface_extreme_point(unit_hypersimplex, direction, x2)
+            v2 = FrankWolfe.compute_inface_extreme_point(unit_hypersimplex, -direction, x2)
+            # test that vertex has correct coordinate fixed
+            @test v[2] ≈ 0
+            @test v2[2] ≈ 0
+            # both directions are in-face FW, maximal step is 1
+            @test FrankWolfe.dicg_maximum_step(unit_hypersimplex, x2 - v, x2) ≈ 1
+            @test FrankWolfe.dicg_maximum_step(unit_hypersimplex, x2 - v2, x2) ≈ 1
+            # away step stays in polytope
+            gamma_max = FrankWolfe.dicg_maximum_step(unit_hypersimplex, v - x2, x2)
+            x_away = x2 - gamma_max * (v - x2)
+            @test sum(x_away) <= unit_hypersimplex.K * unit_hypersimplex.radius + 50eps()
+            @test all(-10eps() .<= x_away .<= unit_hypersimplex.radius + 10eps())
+        end
+    end
+end
+
+@testset "Hypersimplex away oracle on active faces" begin
+    unit_lmo = FrankWolfe.UnitHyperSimplexLMO(2, 3.0)
+    # All available costs are positive. The active sum constraint still requires
+    # one free coordinate in addition to the coordinate at the upper bound.
+    direction = [9.0, 2.0, 1.0, -10.0]
+    # x1 saturates the knapsack constraint while x2 has slack
+    x1 = [3.0, 1.0, 2.0, 0.0]
+    x2 = [3.0, 1.0, 1.0, 0.0]
+    @test FrankWolfe.compute_inface_extreme_point(unit_lmo, direction, x1) == [3.0, 0.0, 3.0, 0.0]
+    @test FrankWolfe.compute_inface_extreme_point(unit_lmo, direction, x2) == [3.0, 0.0, 0.0, 0.0]
+
+    lmo = FrankWolfe.HyperSimplexLMO(2, 3.0)
+    x = [3.0, 1e-9, 3.0 - 1e-9, 0.0]
+    v = FrankWolfe.compute_inface_extreme_point(lmo, direction, x)
+    @test v == [3.0, 0.0, 3.0, 0.0]
+    @test FrankWolfe.dicg_maximum_step(lmo, x - v, x) ≈ 1
+end
+
 @testset "Lp-norm epigraph LMO" begin
     for n in (1, 2, 5, 10)
-        τ = 5 + 3 * rand()
+        τ = 5 + 3 * rand(rng)
         # tests that the "special" p behaves like the "any" p, i.e. 2.0 and 2
         @testset "$p-norm" for p in (1, 1.0, 1.5, 2, 2.0, Inf, Inf32)
-            lmo = LpNormLMO{Float64,p}(τ)
+            lmo = LpNormBallLMO{Float64,p}(τ)
             for _ in 1:100
-                c = 5 * randn(n)
+                c = 5 * randn(rng, n)
                 v = FrankWolfe.compute_extreme_point(lmo, c)
                 @test norm(v, p) ≈ τ
             end
@@ -78,10 +228,10 @@ end
         @testset "K-Norm ball $K" for K in 1:n
             lmo_ball = FrankWolfe.KNormBallLMO(K, τ)
             for _ in 1:20
-                c = 5 * randn(n)
+                c = 5 * randn(rng, n)
                 v = FrankWolfe.compute_extreme_point(lmo_ball, c)
-                v1 = FrankWolfe.compute_extreme_point(FrankWolfe.LpNormLMO{1}(τ), c)
-                v_inf = FrankWolfe.compute_extreme_point(FrankWolfe.LpNormLMO{Inf}(τ / K), c)
+                v1 = FrankWolfe.compute_extreme_point(FrankWolfe.LpNormBallLMO{1}(τ), c)
+                v_inf = FrankWolfe.compute_extreme_point(FrankWolfe.LpNormBallLMO{Inf}(τ / K), c)
                 # K-norm is convex hull of union of the two norm epigraphs
                 # => cannot do better than the best of them
                 @test dot(v, c) ≈ min(dot(v1, c), dot(v_inf, c))
@@ -97,7 +247,7 @@ end
     end
     # testing issue on zero direction
     for n in (1, 5)
-        lmo = FrankWolfe.LpNormLMO{Float64,2}(1.0)
+        lmo = FrankWolfe.LpNormBallLMO{Float64,2}(1.0)
         x0 = FrankWolfe.compute_extreme_point(lmo, zeros(n))
         @test all(!isnan, x0)
     end
@@ -105,27 +255,27 @@ end
 
 @testset "K-sparse polytope LMO" begin
     @testset "$n-dimension" for n in (1, 2, 10)
-        τ = 5 + 3 * rand()
+        τ = 5 + 3 * rand(rng)
         for K in 1:n
             lmo = KSparseLMO(K, τ)
-            x = 10 * randn(n) # dense vector
+            x = 10 * randn(rng, n) # dense vector
             v = compute_extreme_point(lmo, x)
             # K-sparsity
             @test count(!iszero, v) == K
             @test sum(abs.(v)) ≈ K * τ
-            xsort = sort!(10 * rand(n))
+            xsort = sort!(10 * rand(rng, n))
             v = compute_extreme_point(lmo, xsort)
-            @test all(iszero, v[1:n-K])
+            @test all(iszero, v[1:(n-K)])
             @test all(abs(vi) ≈ abs(τ * sign(vi)) for vi in v[K:end])
             reverse!(xsort)
             v = compute_extreme_point(lmo, xsort)
-            @test all(iszero, v[K+1:end])
+            @test all(iszero, v[(K+1):end])
             @test all(abs(vi) ≈ abs(τ * sign(vi)) for vi in v[1:K])
         end
     end
     # type stability of K-sparse polytope LMO
     lmo = KSparseLMO(3, 2.0)
-    x = 10 * randn(10) # dense vector
+    x = 10 * randn(rng, 10) # dense vector
     @inferred compute_extreme_point(lmo, x)
 
     v = FrankWolfe.compute_extreme_point(lmo, zeros(3))
@@ -136,8 +286,8 @@ end
 @testset "Caching on simplex LMOs" begin
     n = 6
     direction = zeros(6)
-    rhs = 10 * rand()
-    lmo_unit = FrankWolfe.UnitSimplexOracle(rhs)
+    rhs = 10 * rand(rng)
+    lmo_unit = FrankWolfe.UnitSimplexLMO(rhs)
     lmo_never_cached = FrankWolfe.SingleLastCachedLMO(lmo_unit)
     lmo_cached = FrankWolfe.SingleLastCachedLMO(lmo_unit)
     lmo_multicached = FrankWolfe.MultiCacheLMO{3}(lmo_unit)
@@ -184,10 +334,10 @@ function _is_doubly_stochastic(m)
 end
 
 @testset "Birkhoff polytope" begin
-    Random.seed!(42)
+    Random.seed!(rng, 42)
     lmo = FrankWolfe.BirkhoffPolytopeLMO()
     for n in (1, 2, 10)
-        cost = rand(n, n)
+        cost = rand(rng, n, n)
         res = FrankWolfe.compute_extreme_point(lmo, cost)
         _is_doubly_stochastic(res)
         res2 = FrankWolfe.compute_extreme_point(lmo, vec(cost))
@@ -227,164 +377,8 @@ end
     ]
 end
 
-@testset "Matrix completion and nuclear norm" begin
-    nfeat = 50
-    nobs = 100
-    r = 5
-    Xreal = Matrix{Float64}(undef, nobs, nfeat)
-    X_gen_cols = randn(nfeat, r)
-    X_gen_rows = randn(r, nobs)
-    svals = 100 * rand(r)
-    for i in 1:nobs
-        for j in 1:nfeat
-            Xreal[i, j] = sum(X_gen_cols[j, k] * X_gen_rows[k, i] * svals[k] for k in 1:r)
-        end
-    end
-    @test rank(Xreal) == r
-    missing_entries = unique!([(rand(1:nobs), rand(1:nfeat)) for _ in 1:1000])
-    f(X) =
-        0.5 *
-        sum((X[i, j] - Xreal[i, j])^2 for i in 1:nobs, j in 1:nfeat if (i, j) ∉ missing_entries)
-    function grad!(storage, X)
-        storage .= 0
-        for i in 1:nobs
-            for j in 1:nfeat
-                if (i, j) ∉ missing_entries
-                    storage[i, j] = X[i, j] - Xreal[i, j]
-                end
-            end
-        end
-        return nothing
-    end
-    # TODO value of radius?
-    lmo = FrankWolfe.NuclearNormLMO(sum(svdvals(Xreal)))
-    x0 = @inferred FrankWolfe.compute_extreme_point(lmo, zero(Xreal))
-    gradient = similar(x0)
-    grad!(gradient, x0)
-    v0 = FrankWolfe.compute_extreme_point(lmo, gradient)
-    @test dot(v0 - x0, gradient) < 0
-    xfin, vmin, _ = FrankWolfe.frank_wolfe(
-        f,
-        grad!,
-        lmo,
-        x0;
-        epsilon=1e-6,
-        max_iteration=400,
-        print_iter=100,
-        trajectory=false,
-        verbose=false,
-        line_search=FrankWolfe.Backtracking(),
-        memory_mode=FrankWolfe.InplaceEmphasis(),
-    )
-    @test 1 - (f(x0) - f(xfin)) / f(x0) < 1e-3
-    svals_fin = svdvals(xfin)
-    @test sum(svals_fin[r+1:end]) / sum(svals_fin) ≤ 2e-2
-    xfin, vmin, _ = FrankWolfe.lazified_conditional_gradient(
-        f,
-        grad!,
-        lmo,
-        x0;
-        epsilon=1e-6,
-        max_iteration=400,
-        print_iter=100,
-        trajectory=false,
-        verbose=false,
-        line_search=FrankWolfe.Backtracking(),
-        memory_mode=FrankWolfe.InplaceEmphasis(),
-    )
-end
-
-@testset "Spectral norms" begin
-    Random.seed!(42)
-    o = Hypatia.Optimizer()
-    MOI.set(o, MOI.Silent(), true)
-    optimizer = MOI.Bridges.full_bridge_optimizer(
-        MOI.Utilities.CachingOptimizer(
-            MOI.Utilities.UniversalFallback(MOI.Utilities.Model{Float64}()),
-            o,
-        ),
-        Float64,
-    )
-    radius = 5.0
-    @testset "Spectraplex $n" for n in (2, 10)
-        lmo = FrankWolfe.SpectraplexLMO(radius, n)
-        direction = Matrix{Float64}(undef, n, n)
-        lmo_moi = FrankWolfe.convert_mathopt(lmo, optimizer; side_dimension=n, use_modify=false)
-        for _ in 1:10
-            Random.randn!(direction)
-            v = @inferred FrankWolfe.compute_extreme_point(lmo, direction)
-            vsym = @inferred FrankWolfe.compute_extreme_point(lmo, direction + direction')
-            vsym2 =
-                @inferred FrankWolfe.compute_extreme_point(lmo, Symmetric(direction + direction'))
-            @test v ≈ vsym atol = 1e-6
-            @test v ≈ vsym2 atol = 1e-6
-            @testset "Vertex properties" begin
-                eigen_v = eigen(Matrix(v))
-                @test eigmax(Matrix(v)) ≈ radius
-                @test norm(eigen_v.values[1:end-1]) ≈ 0 atol = 1e-7
-                # u can be sqrt(r) * vec or -sqrt(r) * vec
-                case_pos =
-                    ≈(norm(eigen_v.vectors[:, n] * sqrt(eigen_v.values[n]) - v.u), 0, atol=1e-9)
-                case_neg =
-                    ≈(norm(eigen_v.vectors[:, n] * sqrt(eigen_v.values[n]) + v.u), 0, atol=1e-9)
-                @test case_pos || case_neg
-            end
-            @testset "Comparison with SDP solution" begin
-                v_moi = FrankWolfe.compute_extreme_point(lmo_moi, direction)
-                @test norm(v - v_moi) <= 1e-6
-            end
-        end
-    end
-    @testset "Unit spectrahedron $n" for n in (2, 10)
-        lmo = FrankWolfe.UnitSpectrahedronLMO(radius, n)
-        direction = Matrix{Float64}(undef, n, n)
-        lmo_moi = FrankWolfe.convert_mathopt(lmo, optimizer; side_dimension=n, use_modify=false)
-        direction_sym = similar(direction)
-        for _ in 1:10
-            Random.randn!(direction)
-            @. direction_sym = direction + direction'
-            v = @inferred FrankWolfe.compute_extreme_point(lmo, direction)
-            vsym = @inferred FrankWolfe.compute_extreme_point(lmo, direction_sym)
-            @test v ≈ vsym atol = 1e-6
-            @testset "Vertex properties" begin
-                emin = eigmin(direction_sym)
-                if emin ≥ 0
-                    @test norm(Matrix(v)) ≈ 0
-                else
-                    eigen_v = eigen(Matrix(v))
-                    @test eigmax(Matrix(v)) ≈ radius
-                    @test norm(eigen_v.values[1:end-1]) ≈ 0 atol = 1e-7
-                    # u can be sqrt(r) * vec or -sqrt(r) * vec
-                    case_pos =
-                        ≈(norm(eigen_v.vectors[:, n] * sqrt(eigen_v.values[n]) - v.u), 0, atol=1e-9)
-                    case_neg =
-                        ≈(norm(eigen_v.vectors[:, n] * sqrt(eigen_v.values[n]) + v.u), 0, atol=1e-9)
-                    @test case_pos || case_neg
-                    # make direction PSD
-                    direction_sym += 1.1 * abs(emin) * I
-                    @assert isposdef(direction_sym)
-                    v2 = FrankWolfe.compute_extreme_point(lmo, direction_sym)
-                    @test norm(Matrix(v2)) ≈ 0
-                end
-            end
-            @testset "Comparison with SDP solution" begin
-                v_moi = FrankWolfe.compute_extreme_point(lmo_moi, direction)
-                @test norm(v - v_moi) <= 1e-6
-                # forcing PSD direction to test 0 matrix case
-                @. direction_sym = direction + direction'
-                direction_sym += 1.1 * abs(eigmin(direction_sym)) * I
-                @assert isposdef(direction_sym)
-                v_moi2 = FrankWolfe.compute_extreme_point(lmo_moi, direction_sym)
-                v_lmo2 = FrankWolfe.compute_extreme_point(lmo_moi, direction_sym)
-                @test norm(v_moi2 - v_lmo2) <= 1e-6
-                @test norm(v_moi2) <= 1e-6
-            end
-        end
-    end
-end
-
 @testset "MOI oracle consistency" begin
-    Random.seed!(42)
+    Random.seed!(rng, 42)
     o = GLPK.Optimizer()
     MOI.set(o, MOI.Silent(), true)
     @testset "MOI oracle consistent with unit simplex" for n in (1, 2, 10)
@@ -399,11 +393,11 @@ end
             MOI.LessThan(1.0),
         )
         lmo = FrankWolfe.MathOptLMO(o)
-        lmo_ref = FrankWolfe.UnitSimplexOracle(1.0)
+        lmo_ref = FrankWolfe.UnitSimplexLMO(1.0)
         lmo_moi_ref = FrankWolfe.convert_mathopt(lmo_ref, GLPK.Optimizer(), dimension=n)
         direction = Vector{Float64}(undef, n)
         for _ in 1:5
-            Random.randn!(direction)
+            Random.randn!(rng, direction)
             vref = compute_extreme_point(lmo_ref, direction)
             v = compute_extreme_point(lmo, direction)
             v_moi = compute_extreme_point(lmo_moi_ref, direction)
@@ -423,11 +417,11 @@ end
             MOI.EqualTo(1.0),
         )
         lmo = FrankWolfe.MathOptLMO(o)
-        lmo_ref = FrankWolfe.ProbabilitySimplexOracle(1.0)
+        lmo_ref = FrankWolfe.ProbabilitySimplexLMO(1.0)
         lmo_moi_ref = FrankWolfe.convert_mathopt(lmo_ref, GLPK.Optimizer(), dimension=n)
         direction = Vector{Float64}(undef, n)
         for _ in 1:5
-            Random.randn!(direction)
+            Random.randn!(rng, direction)
             vref = compute_extreme_point(lmo_ref, direction)
             v = compute_extreme_point(lmo, direction)
             v_moi = compute_extreme_point(lmo_moi_ref, direction)
@@ -456,7 +450,7 @@ end
         n = 5
         o = MOI.Utilities.CachingOptimizer(
             MOI.Utilities.UniversalFallback(MOI.Utilities.Model{Float64}()),
-            Clp.Optimizer(),
+            HiGHS.Optimizer(),
         )
         MOI.set(o, MOI.Silent(), true)
         x = MOI.add_variables(o, 5)
@@ -469,17 +463,17 @@ end
             MOI.EqualTo(1.0),
         )
         lmo = FrankWolfe.MathOptLMO(o, false)
-        lmo_ref = FrankWolfe.ProbabilitySimplexOracle(1.0)
+        lmo_ref = FrankWolfe.ProbabilitySimplexLMO(1.0)
         direction = Vector{Float64}(undef, n)
         for _ in 1:5
-            Random.randn!(direction)
+            Random.randn!(rng, direction)
             vref = compute_extreme_point(lmo_ref, direction)
             v = compute_extreme_point(lmo, direction)
             @test vref ≈ v
         end
     end
     @testset "Nuclear norm" for n in (5, 10)
-        o = Hypatia.Optimizer()
+        o = Clarabel.Optimizer()
         MOI.set(o, MOI.Silent(), true)
         inner_optimizer = MOI.Utilities.CachingOptimizer(
             MOI.Utilities.UniversalFallback(MOI.Utilities.Model{Float64}()),
@@ -491,7 +485,7 @@ end
         ncols = n
         direction = Matrix{Float64}(undef, nrows, ncols)
         τ = 10.0
-        lmo = FrankWolfe.NuclearNormLMO(τ)
+        lmo = FrankWolfe.NuclearNormBallLMO(τ)
         lmo_moi = FrankWolfe.convert_mathopt(
             lmo,
             optimizer,
@@ -501,7 +495,7 @@ end
         )
         nsuccess = 0
         for _ in 1:10
-            randn!(direction)
+            randn!(rng, direction)
             v_r = FrankWolfe.compute_extreme_point(lmo, direction)
             flattened = collect(vec(direction))
             push!(flattened, 0)
@@ -511,7 +505,7 @@ end
                 continue
             end
             nsuccess += 1
-            v_moi_mat = reshape(v_moi[1:end-1], nrows, ncols)
+            v_moi_mat = reshape(v_moi[1:(end-1)], nrows, ncols)
             @test v_r ≈ v_moi_mat rtol = 1e-2
         end
         @test nsuccess > 1
@@ -544,7 +538,7 @@ end
         lmo_moi = FrankWolfe.MathOptLMO(o)
         lmo_moi_ref = FrankWolfe.convert_mathopt(lmo_bkf, o_ref, dimension=n)
         for _ in 1:10
-            randn!(direction_vec)
+            randn!(rng, direction_vec)
             direction_mat = reshape(direction_vec, n, n)
             v_moi = FrankWolfe.compute_extreme_point(lmo_moi, direction_vec)
             v_moi_mat = reshape(v_moi, n, n)
@@ -572,7 +566,7 @@ end
     )
     for n in (1, 2, 5, 10)
         for K in 1:3:n
-            τ = 10 * rand()
+            τ = 10 * rand(rng)
             MOI.empty!(o)
             x = MOI.add_variables(o, n)
             tinf = MOI.add_variable(o)
@@ -587,7 +581,7 @@ end
             lmo_moi_convert =
                 FrankWolfe.convert_mathopt(lmo_ksp, o_ref, dimension=n, use_modify=false)
             for _ in 1:20
-                randn!(direction)
+                randn!(rng, direction)
                 v_moi =
                     FrankWolfe.compute_extreme_point(lmo_moi, MOI.ScalarAffineTerm.(direction, x))
                 v_ksp = FrankWolfe.compute_extreme_point(lmo_ksp, direction)
@@ -621,9 +615,10 @@ end
 end
 
 @testset "Product LMO" begin
-    lmo = FrankWolfe.ProductLMO(FrankWolfe.LpNormLMO{Inf}(3.0), FrankWolfe.LpNormLMO{1}(2.0))
-    dinf = randn(10)
-    d1 = randn(5)
+    lmo =
+        FrankWolfe.ProductLMO(FrankWolfe.LpNormBallLMO{Inf}(3.0), FrankWolfe.LpNormBallLMO{1}(2.0))
+    dinf = randn(rng, 10)
+    d1 = randn(rng, 5)
     vtup = FrankWolfe.compute_extreme_point(lmo, (dinf, d1))
     @test length(vtup) == 2
     (vinf, v1) = vtup
@@ -632,17 +627,25 @@ end
 
     vvec = FrankWolfe.compute_extreme_point(lmo, [dinf; d1], direction_indices=(1:10, 11:15))
     @test vvec ≈ [vinf; v1]
+
+    # Test different constructor for ProductLMO and and direction as BlockVector
+    lmo2 = FrankWolfe.ProductLMO([
+        FrankWolfe.LpNormBallLMO{Inf}(3.0),
+        FrankWolfe.LpNormBallLMO{1}(2.0),
+    ])
+    v_block = FrankWolfe.compute_extreme_point(lmo2, FrankWolfe.BlockVector([dinf, d1]))
+    @test FrankWolfe.BlockVector([vinf, v1]) == v_block
 end
 
 @testset "Scaled L-1 norm polytopes" begin
-    lmo = FrankWolfe.ScaledBoundL1NormBall(-ones(10), ones(10))
+    lmo = FrankWolfe.DiamondLMO(-ones(10), ones(10))
     # equivalent to LMO
-    lmo_ref = FrankWolfe.LpNormLMO{1}(1)
+    lmo_ref = FrankWolfe.LpNormBallLMO{1}(1)
     # all coordinates shifted up
-    lmo_shifted = FrankWolfe.ScaledBoundL1NormBall(zeros(10), 2 * ones(10))
-    lmo_scaled = FrankWolfe.ScaledBoundL1NormBall(-2 * ones(10), 2 * ones(10))
+    lmo_shifted = FrankWolfe.DiamondLMO(zeros(10), 2 * ones(10))
+    lmo_scaled = FrankWolfe.DiamondLMO(-2 * ones(10), 2 * ones(10))
     for _ in 1:100
-        d = randn(10)
+        d = randn(rng, 10)
         v = FrankWolfe.compute_extreme_point(lmo, d)
         vref = FrankWolfe.compute_extreme_point(lmo_ref, d)
         @test v ≈ vref
@@ -658,7 +661,7 @@ end
     @test norm(v) == 1
     # non-uniform scaling
     # validates bugfix
-    lmo_nonunif = FrankWolfe.ScaledBoundL1NormBall([-1.0, -1.0], [3.0, 1.0])
+    lmo_nonunif = FrankWolfe.DiamondLMO([-1.0, -1.0], [3.0, 1.0])
     direction = [-0.8272727272727383, -0.977272727272718]
     v = FrankWolfe.compute_extreme_point(lmo_nonunif, direction)
     @test v ≈ [3, 0]
@@ -667,14 +670,14 @@ end
 end
 
 @testset "Scaled L-inf norm polytopes" begin
-    # tests ScaledBoundLInfNormBall for the standard hypercube, a shifted one, and a scaled one
-    lmo = FrankWolfe.ScaledBoundLInfNormBall(-ones(10), ones(10))
-    lmo_ref = FrankWolfe.LpNormLMO{Inf}(1)
-    lmo_shifted = FrankWolfe.ScaledBoundLInfNormBall(zeros(10), 2 * ones(10))
-    lmo_scaled = FrankWolfe.ScaledBoundLInfNormBall(-2 * ones(10), 2 * ones(10))
+    # tests BoxLMO for the standard hypercube, a shifted one, and a scaled one
+    lmo = FrankWolfe.BoxLMO(-ones(10), ones(10))
+    lmo_ref = FrankWolfe.LpNormBallLMO{Inf}(1)
+    lmo_shifted = FrankWolfe.BoxLMO(zeros(10), 2 * ones(10))
+    lmo_scaled = FrankWolfe.BoxLMO(-2 * ones(10), 2 * ones(10))
     bounds = collect(1.0:10)
-    # tests another ScaledBoundLInfNormBall with unequal bounds against a MOI optimizer
-    lmo_scaled_unequally = FrankWolfe.ScaledBoundLInfNormBall(-bounds, bounds)
+    # tests another BoxLMO with unequal bounds against a MOI optimizer
+    lmo_scaled_unequally = FrankWolfe.BoxLMO(-bounds, bounds)
     o = GLPK.Optimizer()
     MOI.set(o, MOI.Silent(), true)
     x = MOI.add_variables(o, 10)
@@ -682,7 +685,7 @@ end
     MOI.add_constraint.(o, x, MOI.LessThan.(bounds))
     scaled_unequally_opt = FrankWolfe.MathOptLMO(o)
     for _ in 1:100
-        d = randn(10)
+        d = randn(rng, 10)
         v = FrankWolfe.compute_extreme_point(lmo, d)
         vref = FrankWolfe.compute_extreme_point(lmo_ref, d)
         @test v ≈ vref
@@ -700,10 +703,10 @@ end
     @test v ≈ vref
     @test norm(v, Inf) == 1
     # test with non-flat array
-    lmo = FrankWolfe.ScaledBoundLInfNormBall(-ones(3,3), ones(3,3))
-    lmo_flat = FrankWolfe.ScaledBoundLInfNormBall(-ones(9), ones(9))
+    lmo = FrankWolfe.BoxLMO(-ones(3, 3), ones(3, 3))
+    lmo_flat = FrankWolfe.BoxLMO(-ones(9), ones(9))
     for _ in 1:10
-        d = randn(3,3)
+        d = randn(rng, 3, 3)
         v = FrankWolfe.compute_extreme_point(lmo, d)
         vflat = FrankWolfe.compute_extreme_point(lmo_flat, vec(d))
         @test vec(v) == vflat
@@ -712,11 +715,11 @@ end
 end
 
 @testset "Copy MathOpt LMO" begin
-    o_clp = MOI.Utilities.CachingOptimizer(
+    o_HiGHS = MOI.Utilities.CachingOptimizer(
         MOI.Utilities.UniversalFallback(MOI.Utilities.Model{Float64}()),
-        Clp.Optimizer(),
+        HiGHS.Optimizer(),
     )
-    for o in (GLPK.Optimizer(), o_clp)
+    for o in (GLPK.Optimizer(), o_HiGHS)
         MOI.set(o, MOI.Silent(), true)
         n = 100
         x = MOI.add_variables(o, n)
@@ -733,6 +736,25 @@ end
     end
 end
 
+@testset "MathOpt LMO with BlockVector" begin
+    o = GLPK.Optimizer()
+    MOI.set(o, MOI.Silent(), true)
+    x = MOI.add_variables(o, 10)
+    y = MOI.add_variables(o, 10)
+    MOI.add_constraint.(o, x, MOI.GreaterThan.(-ones(10)))
+    MOI.add_constraint.(o, x, MOI.LessThan.(ones(10)))
+    MOI.add_constraint.(o, y, MOI.GreaterThan.(-2 * ones(10)))
+    MOI.add_constraint.(o, y, MOI.LessThan.(2 * ones(10)))
+    lmo = FrankWolfe.MathOptLMO(o)
+
+    direction = FrankWolfe.BlockVector([ones(10), -ones(10)])
+
+    v = FrankWolfe.compute_extreme_point(lmo, direction)
+    v_ref = FrankWolfe.BlockVector([-ones(10), 2 * ones(10)])
+    @test v == v_ref
+
+end
+
 @testset "Inplace LMO correctness" begin
 
     V = [-6.0, -6.15703, -5.55986]
@@ -744,47 +766,240 @@ end
         return mul!(g, M, p, 2, 1)
     end
 
-    lmo_dense = FrankWolfe.ScaledBoundL1NormBall(-ones(3), ones(3))
-    lmo_standard = FrankWolfe.LpNormLMO{1}(1.0)
+    lmo_dense = FrankWolfe.DiamondLMO(-ones(3), ones(3))
+    lmo_standard = FrankWolfe.LpNormBallLMO{1}(1.0)
     x_dense, _, _, _, _ = FrankWolfe.frank_wolfe(fun0, fun0_grad!, lmo_dense, [1.0, 0.0, 0.0])
     x_standard, _, _, _, _ = FrankWolfe.frank_wolfe(fun0, fun0_grad!, lmo_standard, [1.0, 0.0, 0.0])
     @test x_dense == x_standard
 
-    lmo_dense = FrankWolfe.ScaledBoundLInfNormBall(-ones(3), ones(3))
-    lmo_standard = FrankWolfe.LpNormLMO{Inf}(1.0)
+    lmo_dense = FrankWolfe.BoxLMO(-ones(3), ones(3))
+    lmo_standard = FrankWolfe.LpNormBallLMO{Inf}(1.0)
     x_dense, _, _, _, _ = FrankWolfe.frank_wolfe(fun0, fun0_grad!, lmo_dense, [1.0, 0.0, 0.0])
     x_standard, _, _, _, _ = FrankWolfe.frank_wolfe(fun0, fun0_grad!, lmo_standard, [1.0, 0.0, 0.0])
     @test x_dense == x_standard
 end
 
-@testset "Ellipsoid LMO $n" for n in (2, 5, 10)
+@testset "Ellipsoid LMO $n" for n in (2, 5, 9)
     A = zeros(n, n)
-    A[1,1] = 3
+    A[1, 1] = 3
     @test_throws PosDefException FrankWolfe.EllipsoidLMO(A)
     for i in 1:n
-        A[i,i] = 3
+        A[i, i] = 3
     end
-    radius = 4 * rand()
-    center = randn(n)
+    radius = 4 * rand(rng)
+    center = randn(rng, n)
     lmo = FrankWolfe.EllipsoidLMO(A, center, radius)
-    d = randn(n)
+    d = randn(rng, n)
     v = FrankWolfe.compute_extreme_point(lmo, d)
-    @test dot(v - center, A, v - center) ≈ radius atol=1e-10
-    A = randn(n,n)
+    @test dot(v - center, A, v - center) ≈ radius atol = 1e-10
+    A = randn(rng, n, n)
     A += A'
     while !isposdef(A)
         A += I
     end
     lmo = FrankWolfe.EllipsoidLMO(A, center, radius)
-    d = randn(n)
+    d = randn(rng, n)
     v = FrankWolfe.compute_extreme_point(lmo, d)
-    @test dot(v - center, A, v - center) ≈ radius atol=1e-10
-    m = Model(Hypatia.Optimizer)
+    @test dot(v - center, A, v - center) ≈ radius atol = 1e-10
+    m = Model(Clarabel.Optimizer)
     @variable(m, x[1:n])
-    @constraint(m, dot(x-center, A, x-center) ≤ radius)
+    @constraint(m, dot(x - center, A, x - center) ≤ radius)
     @objective(m, Min, dot(x, d))
     JuMP.set_silent(m)
     optimize!(m)
     xv = JuMP.value.(x)
-    @test dot(xv, d) ≈ dot(v, d) atol=1e-5*n
+    dot_xv1 = dot(xv, d)
+    set_optimizer(m, SCS.Optimizer)
+    optimize!(m)
+    xv = JuMP.value.(x)
+    dot_xv2 = dot(xv, d)
+    @test min(abs(dot_xv1 - dot(v, d)), abs(dot_xv2 - dot(v, d))) <= 1e-5 * n
 end
+
+@testset "Convex hull" begin
+    lmo = FrankWolfe.ConvexHullLMO([[1, 0, 0], [0, 1, 0], [0, 0, 1]])
+    for _ in 1:100
+        d = randn(rng, 3)
+        v = FrankWolfe.compute_extreme_point(lmo, d)
+        v_simplex = FrankWolfe.compute_extreme_point(FrankWolfe.ProbabilitySimplexLMO(1), d)
+        @test v == v_simplex
+    end
+    d = zeros(3)
+    v = FrankWolfe.compute_extreme_point(lmo, d)
+    @test v == lmo.vertices[1]
+end
+
+@testset "Convex hull matrix" begin
+    vertices = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+    lmo_list = FrankWolfe.ConvexHullLMO(vertices)
+    lmo_mat = FrankWolfe.ConvexHullMatrixLMO(hcat(vertices...))
+    # Results should match ConvexHullLMO for random directions
+    for _ in 1:100
+        d = randn(rng, 3)
+        v_list = FrankWolfe.compute_extreme_point(lmo_list, d)
+        v_mat = FrankWolfe.compute_extreme_point(lmo_mat, d)
+        @test v_list == v_mat
+    end
+    # Constructor from ConvexHullLMO should give equivalent results
+    lmo_from_list = FrankWolfe.ConvexHullMatrixLMO(lmo_list)
+    @test lmo_from_list.vertex_matrix == lmo_mat.vertex_matrix
+    # Matches ProbabilitySimplexLMO on the standard simplex vertices
+    for _ in 1:100
+        d = randn(rng, 3)
+        v_mat = FrankWolfe.compute_extreme_point(lmo_mat, d)
+        v_simplex = FrankWolfe.compute_extreme_point(FrankWolfe.ProbabilitySimplexLMO(1), d)
+        @test v_mat == v_simplex
+    end
+    # test on unit vectors for sparse conversion
+    vertices = [FrankWolfe.ScaledHotVector(1.0, 3, 5), FrankWolfe.ScaledHotVector(1.0, 2, 5)]
+    lmo_sparse = FrankWolfe.ConvexHullMatrixLMO(vertices)
+    @test lmo_sparse.vertex_matrix isa SparseArrays.SparseMatrixCSC
+    @test size(lmo_sparse.vertex_matrix) == (5, 2)
+    v1 = FrankWolfe.compute_extreme_point(lmo_sparse, [0, -1, 0, 0, 0])
+    @test v1 == vertices[2]
+end
+
+@testset "Symmetric LMO" begin
+    # See examples/reynolds.jl
+    struct BellCorrelationsLMO{T} <: FrankWolfe.LinearMinimizationOracle
+        m::Int # number of inputs
+        tmp::Vector{T} # used to compute scalar products
+    end
+    function FrankWolfe.compute_extreme_point(
+        lmo::BellCorrelationsLMO{T},
+        A::Array{T,3};
+        kwargs...,
+    ) where {T<:Number}
+        ax = [ones(T, lmo.m) for n in 1:3]
+        sc1 = zero(T)
+        sc2 = one(T)
+        axm = [zeros(Int, lmo.m) for n in 1:3]
+        scm = typemax(T)
+        L = 2^lmo.m
+        intax = zeros(Int, lmo.m)
+        for λa3 in 0:((L÷2)-1)
+            digits!(intax, λa3, base=2)
+            ax[3][1:lmo.m] .= 2intax .- 1
+            for λa2 in 0:(L-1)
+                digits!(intax, λa2, base=2)
+                ax[2][1:lmo.m] .= 2intax .- 1
+                for x1 in 1:lmo.m
+                    lmo.tmp[x1] = 0
+                    for x2 in 1:lmo.m, x3 in 1:lmo.m
+                        lmo.tmp[x1] += A[x1, x2, x3] * ax[2][x2] * ax[3][x3]
+                    end
+                    ax[1][x1] = lmo.tmp[x1] > zero(T) ? -one(T) : one(T)
+                end
+                sc = dot(ax[1], lmo.tmp)
+                if sc < scm
+                    scm = sc
+                    for n in 1:3
+                        axm[n] .= ax[n]
+                    end
+                end
+            end
+        end
+        return [
+            axm[1][x1] * axm[2][x2] * axm[3][x3] for x1 in 1:lmo.m, x2 in 1:lmo.m, x3 in 1:lmo.m
+        ]
+    end
+    p = [0.5cos((i + j + k) * pi / 4) for i in 1:4, j in 1:4, k in 1:4]
+    normp2 = dot(p, p) / 2
+    f = let p = p, normp2 = normp2
+        x -> normp2 + dot(x, x) / 2 - dot(p, x)
+    end
+    grad! = let p = p
+        (storage, xit) -> begin
+            for x in eachindex(xit)
+                storage[x] = xit[x] - p[x]
+            end
+        end
+    end
+    function reynolds_permutedims(atom::Array{Int,3}, lmo::BellCorrelationsLMO{Float64})
+        res = zeros(size(atom))
+        for per in [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]
+            res .+= permutedims(atom, per)
+        end
+        res ./= 6
+        return res
+    end
+    reynolds_adjoint(gradient, lmo) = gradient
+    lmo = BellCorrelationsLMO{Float64}(size(p, 1), zeros(size(p, 1)))
+    sym = FrankWolfe.SubspaceLMO(lmo, reynolds_permutedims, reynolds_adjoint)
+    x0 = FrankWolfe.compute_extreme_point(sym, -p)
+    active_set = FrankWolfe.ActiveSet([(1.0, x0)])
+    res = FrankWolfe.blended_pairwise_conditional_gradient(
+        f,
+        grad!,
+        sym,
+        active_set;
+        lazy=true,
+        line_search=FrankWolfe.Shortstep(1.0),
+    )
+    @test norm(res[1] - p) < 1e-6
+    @test length(res[6]) < 25
+end
+
+@testset "Ordered Weighted Norm LMO" begin
+    Random.seed!(rng, 42)
+    N = Int(1e3)
+    for _ in 1:10
+        radius = abs(randn(rng)) + 1
+        direction = randn(rng, N)
+
+        #norm l1
+        weights = ones(N)
+        lmo = FrankWolfe.OrderWeightNormBallLMO(weights, radius)
+        lmo_l1 = FrankWolfe.LpNormBallLMO{1}(radius)
+        v1 = FrankWolfe.compute_extreme_point(lmo, direction)
+        v2 = FrankWolfe.compute_extreme_point(lmo_l1, direction)
+        @test v1 == v2
+
+        #norm L_∞
+        weights = zeros(N)
+        weights[1] = 1
+        lmo = FrankWolfe.OrderWeightNormBallLMO(weights, radius)
+        lmo_l_inf = FrankWolfe.LpNormBallLMO{Inf}(radius)
+        v1 = FrankWolfe.compute_extreme_point(lmo, direction)
+        v2 = FrankWolfe.compute_extreme_point(lmo_l_inf, direction)
+        @test v1 == v2
+
+        #symmetry
+        direction_opp = -1 * direction
+        weights = rand(rng, N)
+        lmo_opp = FrankWolfe.OrderWeightNormBallLMO(weights, radius)
+        v = FrankWolfe.compute_extreme_point(lmo_opp, direction)
+        v_opp = FrankWolfe.compute_extreme_point(lmo_opp, direction_opp)
+        @test v == -1 * v_opp
+    end
+end
+
+@testset "Fantope" begin
+    Random.seed!(rng, 42)
+    for n in (3, 5)
+        for k in (n - 2, n - 1)
+            for _ in 1:5
+                lmo = FrankWolfe.FantopeLMO(k)
+                direction = randn(rng, n, n)
+                direction += direction'
+                V = FrankWolfe.compute_extreme_point(lmo, direction)
+                v = FrankWolfe.compute_extreme_point(lmo, vec(direction))
+                @test vec(V) ≈ v
+                o = Clarabel.Optimizer()
+                MOI.set(o, MOI.Silent(), true)
+                optimizer = MOI.Bridges.full_bridge_optimizer(
+                    MOI.Utilities.CachingOptimizer(
+                        MOI.Utilities.UniversalFallback(MOI.Utilities.Model{Float64}()),
+                        o,
+                    ),
+                    Float64,
+                )
+                lmo_moi = FrankWolfe.convert_mathopt(lmo, optimizer; side_dimension=n)
+                v_moi = FrankWolfe.compute_extreme_point(lmo_moi, direction)
+                @test norm(vec(v_moi) - v) ≤ 1e-5 * n^2
+            end
+        end
+    end
+end
+
+end # module

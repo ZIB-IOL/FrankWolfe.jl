@@ -1,0 +1,23 @@
+# Dependabot replaces CompatHelper.jl, which is in maintenance mode.
+# https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+version: 2
+updates:
+  # [compat] entries in the root Project.toml (including [extras] and [weakdeps])
+  - package-ecosystem: "julia"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      # test-only packages from [extras] in one PR; [deps] and [weakdeps]
+      # change what users can install, so they keep one PR per package
+      test-dependencies:
+        dependency-type: "development"
+  # versions of the actions used in .github/workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"

@@ -1,49 +1,91 @@
 
 
 """
+    MemoryEmphasis
+
 Emphasis given to the algorithm for memory-saving or not.
-The default memory-saving mode may be slower than
-OutplaceEmphasis mode for small dimensions.
+
+Concrete subtypes:
+
+- [`InplaceEmphasis`](@ref) (the default, meant to save memory)
+- [`OutplaceEmphasis`](@ref) (may be faster for small dimensions)
 """
 abstract type MemoryEmphasis end
 
+"""
+    InplaceEmphasis
+
+In-place version of [`MemoryEmphasis`](@ref).
+"""
 struct InplaceEmphasis <: MemoryEmphasis end
+
+"""
+    OutplaceEmphasis
+
+Out-of-place version of [`MemoryEmphasis`](@ref).
+"""
 struct OutplaceEmphasis <: MemoryEmphasis end
 
 @enum StepType begin
-    initial = 1
-    regular = 2
-    lazy = 3
-    lazylazy = 4
-    dualstep = 5
-    away = 6
-    pairwise = 7
-    drop = 8
-    weaksep = 9
-    simplex_descent = 101
-    gap_step = 102
-    last = 1000
-    pp = 1001
+    ST_INITIAL = 1
+    ST_REGULAR = 2
+    ST_LAZY = 3
+    ST_LAZYSTORAGE = 4
+    ST_DUALSTEP = 5
+    ST_AWAY = 6
+    ST_PAIRWISE = 7
+    ST_DROP = 8
+    ST_WEAKSEP = 9
+    ST_SIMPLEXDESCENT = 101
+    ST_DCA_OUTER = 201
+    ST_LAST = 1000
+    ST_POSTPROCESS = 1001
 end
 
-const st = (
-    initial="I",
-    regular="FW",
-    lazy="L",
-    lazylazy="LL",
-    dualstep="LD",
-    away="A",
-    pairwise="P",
-    drop="D",
-    weaksep="W",
-    simplex_descent="SD",
-    gap_step="GS",
-    last="Last",
-    pp="PP",
+const steptype_string = (
+    ST_INITIAL="I",
+    ST_REGULAR="FW",
+    ST_LAZY="L",
+    ST_LAZYSTORAGE="LL",
+    ST_DUALSTEP="LD",
+    ST_AWAY="A",
+    ST_PAIRWISE="P",
+    ST_DROP="D",
+    ST_WEAKSEP="W",
+    ST_SIMPLEXDESCENT="SD",
+    ST_DCA_OUTER="DCA",
+    ST_LAST="Last",
+    ST_POSTPROCESS="PP",
 )
 
 """
+    CallbackState
+
 Main structure created before and passed to the callback in first position.
+
+In the Frank-Wolfe variants, the callback is called before each step and the state describes that step:
+`x` is the current iterate, `gradient` the gradient at `x`, and `v`, `d`, `gamma`, `step_type`
+the vertex, direction, step size, and type of the step about to be taken, which moves to `x - gamma * d`.
+`v` is `nothing` if the step does not move towards (or, in away steps, away from) a single vertex.
+Steps that do not move the iterate and the final states (`ST_LAST`, `ST_POSTPROCESS`) have
+`d === nothing` and `gamma == 0`.
+
+# Fields
+
+- `t`
+- `primal`
+- `dual`
+- `dual_gap`
+- `time`
+- `x`
+- `v`
+- `d`
+- `gamma`
+- `f`
+- `grad!`
+- `lmo`
+- `gradient`
+- `step_type`
 """
 struct CallbackState{TP,TDV,TDG,XT,VT,DT,TG,FT,GFT,LMO,GT}
     t::Int
@@ -59,9 +101,34 @@ struct CallbackState{TP,TDV,TDG,XT,VT,DT,TG,FT,GFT,LMO,GT}
     grad!::GFT
     lmo::LMO
     gradient::GT
-    tt::FrankWolfe.StepType
+    step_type::StepType
 end
 
+"""
+    callback_state(state::CallbackState)
+
+Select a subset of fields from [`CallbackState`](@ref) to include in the trajectory: `(t, primal, dual, dual_gap, time)`.
+"""
 function callback_state(state::CallbackState)
     return (state.t, state.primal, state.dual, state.dual_gap, state.time)
 end
+
+@enum ExecutionStatus begin
+    STATUS_RUNNING = 0
+    STATUS_OPTIMAL = 1
+    STATUS_MAXITER = 2
+    STATUS_TIMEOUT = 3
+    STATUS_INTERRUPTED = 4
+    STATUS_SUBOPTIMAL = 50
+    STATUS_OTHER = 99
+end
+
+const execution_status_string = (
+    STATUS_RUNNING="RUNNING",
+    STATUS_OPTIMAL="OPTIMAL",
+    STATUS_MAXITER="MAXITER",
+    STATUS_TIMEOUT="TIMEOUT",
+    STATUS_INTERRUPTED="INTERRUPTED",
+    STATUS_SUBOPTIMAL="SUBOPTIMAL",
+    STATUS_OTHER="UNKNOWN",
+)

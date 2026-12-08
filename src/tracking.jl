@@ -58,12 +58,20 @@ function compute_extreme_point(lmo::TrackingLMO, x; kwargs...)
     return compute_extreme_point(lmo.lmo, x; kwargs...)
 end
 
-function compute_weak_separation_point(lmo::TrackingLMO, direction, max_value)
+function compute_weak_separation_point(lmo::TrackingLMO, direction, max_value; kwargs...)
     lmo.counter += 1
-    return compute_weak_separation_point(lmo.lmo, direction, max_value)
+    return compute_weak_separation_point(lmo.lmo, direction, max_value; kwargs...)
 end
 
 is_tracking_lmo(lmo) = false
 is_tracking_lmo(lmo::TrackingLMO) = true
 
 TrackingLMO(lmo) = TrackingLMO(lmo, 0)
+
+is_decomposition_invariant_oracle(lmo::TrackingLMO) = is_decomposition_invariant_oracle(lmo.lmo)
+
+function compute_inface_extreme_point(lmo::TrackingLMO, direction, x; lazy, kwargs...)
+    return compute_inface_extreme_point(lmo.lmo, direction, x; lazy=lazy, kwargs...)
+end
+
+dicg_maximum_step(lmo::TrackingLMO, direction, x) = dicg_maximum_step(lmo.lmo, direction, x)

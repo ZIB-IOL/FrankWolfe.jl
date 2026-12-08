@@ -1,11 +1,5 @@
 using FrankWolfe
-using ProgressMeter
-using Arpack
-using Plots
-using DoubleFloats
-using ReverseDiff
-
-import LinearAlgebra
+using LinearAlgebra
 
 include("../examples/plot_utils.jl")
 
@@ -18,17 +12,17 @@ xpi = rand(n);
 total = sum(xpi);
 const xp = xpi # ./ total;
 
-f(x) = LinearAlgebra.norm(x - xp)^2
+f(x) = norm(x - xp)^2
 function grad!(storage, x)
     @. storage = 2 * (x - xp)
 end
 
 lmo = FrankWolfe.KSparseLMO(number_nonzero, 1.0);
 ## alternative lmo
-# lmo = FrankWolfe.ProbabilitySimplexOracle(1)
+# lmo = FrankWolfe.ProbabilitySimplexLMO(1)
 x0 = FrankWolfe.compute_extreme_point(lmo, ones(n));
 
-@time x, v, primal, dual_gap, trajectorylazy, active_set = FrankWolfe.away_frank_wolfe(
+@time x, v, primal, dual_gap, status, trajectorylazy, active_set = FrankWolfe.away_frank_wolfe(
     f,
     grad!,
     lmo,
@@ -43,7 +37,7 @@ x0 = FrankWolfe.compute_extreme_point(lmo, ones(n));
     lazy=true,
 );
 
-@time x, v, primal, dual_gap, trajectoryAFW, active_set = FrankWolfe.away_frank_wolfe(
+@time x, v, primal, dual_gap, status, trajectoryAFW, active_set = FrankWolfe.away_frank_wolfe(
     f,
     grad!,
     lmo,
@@ -58,7 +52,7 @@ x0 = FrankWolfe.compute_extreme_point(lmo, ones(n));
     trajectory=true,
 );
 
-@time x, v, primal, dual_gap, trajectoryFW = FrankWolfe.away_frank_wolfe(
+@time x, v, primal, dual_gap, status, trajectoryFW = FrankWolfe.away_frank_wolfe(
     f,
     grad!,
     lmo,
@@ -74,6 +68,6 @@ x0 = FrankWolfe.compute_extreme_point(lmo, ones(n));
 );
 
 data = [trajectorylazy, trajectoryAFW, trajectoryFW]
-label = ["LAFW" "AFW" "FW"]
+label = ["LAFW", "AFW", "FW"]
 
 plot_trajectories(data, label, xscalelog=true)

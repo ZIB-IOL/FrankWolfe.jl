@@ -18,33 +18,39 @@ These routines work by solving a sequence of linear subproblems:
 The Linear Minimization Oracle (LMO) is a key component, which is called at each iteration of the FW algorithm. Given a direction $d$, it returns an optimal vertex of the feasible set:
 
 ```math
-v \in \arg \min_{x\in \mathcal{C}} \langle d,x \rangle.
+v \in \argmin_{x\in \mathcal{C}} \langle d,x \rangle.
 ```
 
-### Custom LMOs
 
-To be used by the algorithms provided here, an LMO must be a subtype of [`FrankWolfe.LinearMinimizationOracle`](@ref) and implement the following method:
+### Pre-defined LMO for key feasible sets
 
-```julia
-compute_extreme_point(lmo::LMO, direction; kwargs...) -> v
-```
+Several common implementations of LMOs are available out-of-the-box:
 
-This method should minimize $v \mapsto \langle d, v \rangle$ over the set $\mathcal{C}$ defined by the LMO.
-Note that this means the set $\mathcal{C}$ doesn't have to be represented explicitly: all we need is to be able to minimize a linear function over it, even if the minimization procedure is a black box.
-
-### Pre-defined LMOs
-
-If you don't want to define your LMO manually, several common implementations are available out-of-the-box:
-
-- Simplices: unit simplex, probability simplex
-- Balls in various norms
-- Polytopes: K-sparse, Birkhoff
-
-You can use an oracle defined via a Linear Programming solver (e.g. `SCIP` or `HiGHS`) with `MathOptInferface`: see [`FrankWolfe.MathOptLMO`](@ref).
-
-Finally, we provide wrappers to combine oracles easily, for example in a product.
-
+- **simplices**: unit simplex [`FrankWolfe.UnitSimplexLMO`](@ref), probability simplex [`FrankWolfe.ProbabilitySimplexLMO`](@ref);
+- **balls** in various norms [`FrankWolfe.LpNormBallLMO`](@ref);
+- **polytopes**: K-sparse [`FrankWolfe.KSparseLMO`](@ref), Birkhoff [`FrankWolfe.BirkhoffPolytopeLMO`](@ref).
+  
 See [Combettes, Pokutta (2021)](https://arxiv.org/abs/2101.10040) for references on most LMOs implemented in the package and their comparison with projection operators.
+
+### The MathOptLMO
+You can use an oracle defined via a Linear Programming solver (e.g. `SCIP` or `HiGHS`) with [MathOptInterface](https://github.com/jump-dev/MathOptInterface.jl): see [`FrankWolfe.MathOptLMO`](@ref).
+
+### Wrapper to combine LMOs
+We provide wrappers to combine oracles easily, for example [`FrankWolfe.ProductLMO`](@ref) for product of oracles or [`FrankWolfe.SubspaceLMO`](@ref) for projections composed with oracles.
+
+### User-defined LMOs
+If you want to use your own custom LMO `MyLMO` in the algorithms provided here, it
+is required that
+* `MyLMO` be a subtype of [`FrankWolfe.LinearMinimizationOracle`](@ref);
+* the method `FrankWolfe.compute_extreme_point` (see below) be defined and minimize $v \mapsto \langle d, v \rangle$ over the set $\mathcal{C}$ defined by the custom LMO `MyLMO`.
+```julia
+FrankWolfe.compute_extreme_point(lmo::MyLMO, direction; v, kwargs...) -> v
+```
+
+Note that the constraint set $\mathcal{C}$ defined by `MyLMO` doesn't have to be represented explicitly, e.g., as a set of inequalities.
+Indeed, all we need is to minimize a linear function over $\mathcal{C}$, which does not necessarily require an explicit representation of $\mathcal{C}$.
+Even black box minimization procedures can be considered!
+
 
 ## Optimization algorithms
 
@@ -76,11 +82,20 @@ It is implemented in the [`blended_conditional_gradient`](@ref) function, with a
 
 See [Braun, Pokutta, Tu, Wright (2018)](https://arxiv.org/abs/1805.07311).
 
+### Pairwise Frank-Wolfe (PFW)
+
+It is implemented in the [`FrankWolfe.pairwise_frank_wolfe`](@ref) function.
+See [Lacoste-Julien, Jaggi (2015)](https://arxiv.org/abs/1511.05932) for an overview.
+
 ### Blended Pairwise Conditional Gradients (BPCG)
 
 It is implemented in the [`FrankWolfe.blended_pairwise_conditional_gradient`](@ref) function, with a minor [modification](https://hackmd.io/@spokutta/B14MTMsLF) to improve sparsity.
 
 See [Tsuji, Tanaka, Pokutta (2021)](https://arxiv.org/abs/2110.12650)
+
+### Corrective Frank-Wolfe (CFW)
+
+It is implemented in the [`FrankWolfe.corrective_frank_wolfe`](@ref) function and generalizes multiple Frank-Wolfe algorithms which alternate between FW steps and steps based on the active set (e.g., away step, blended pairwise steps, ...).
 
 ### Comparison
 
@@ -95,7 +110,7 @@ The following table compares the characteristics of the algorithms presented in 
 
 While the standard Frank-Wolfe algorithm can only move _towards_ extreme points of the compact convex set $\mathcal{C}$, Away-step Frank-Wolfe can move _away_ from them. The following figure from our paper illustrates this behaviour:
 
-![FW vs AFW](./fw_vs_afw.PNG).
+![FW vs AFW](./fw_vs_afw.PNG)
 
 Both algorithms minimize a quadratic function (whose contour lines are depicted) over a simple polytope (the black square). When the minimizer lies on a face, the standard Frank-Wolfe algorithm zig-zags towards the solution, while its Away-step variant converges more quickly.
 
@@ -110,3 +125,7 @@ and [Beck, Pauwels, Sabach (2015)](https://arxiv.org/abs/1502.03716) for more de
 ### Alternating Linear Minimization (ALM)
 
 It is implemented in the [`FrankWolfe.alternating_linear_minimization`](@ref) function.
+
+### Difference of Convex Algorithm with Frank-Wolfe (DCA-FW)
+
+It is implemented in the [`FrankWolfe.dca_fw`](@ref) function.

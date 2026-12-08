@@ -28,11 +28,13 @@ Weak separation procedures will be used in the methods using an active set and l
 
 We also provide some meta-LMOs wrapping another one with extended behavior:
 ```@docs
-FrankWolfe.CachedLinearMinimizationOracle
+FrankWolfe.CachedLMO
 FrankWolfe.ProductLMO
 FrankWolfe.SingleLastCachedLMO
 FrankWolfe.MultiCacheLMO
 FrankWolfe.VectorCacheLMO
+FrankWolfe.SubspaceLMO
+FrankWolfe.BlockSelectionLMO
 ```
 
 ## Norm balls
@@ -56,6 +58,13 @@ Modules = [FrankWolfe]
 Pages = ["polytope_oracles.jl"]
 ```
 
+## Spectral sets
+
+```@autodocs
+Modules = [FrankWolfe]
+Pages = ["spectral_oracles.jl"]
+```
+
 ## MathOptInterface
 
 ```@autodocs
@@ -66,5 +75,5 @@ Pages = ["moi_oracle.jl"]
 ## Index
 
 ```@index
-Pages = ["1_lmo.md"]
+Pages = ["2_lmo.md"]
 ```

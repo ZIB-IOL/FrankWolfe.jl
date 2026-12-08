@@ -1,9 +1,5 @@
 using FrankWolfe
-using ProgressMeter
-using Arpack
 using Plots
-using DoubleFloats
-using ReverseDiff
 
 using LinearAlgebra
 using Random
@@ -25,7 +21,7 @@ const xp = xpi # ./ total;
 # better for memory consumption as we do coordinate-wise ops
 
 function cf(x, xp)
-    return LinearAlgebra.norm(x .- xp)^2 / n^2
+    return norm(x .- xp)^2 / n^2
 end
 
 function cgrad!(storage, x, xp)
@@ -59,7 +55,7 @@ FrankWolfe.benchmark_oracles(
 
 x0 = copy(x00)
 
-x, v, primal, dual_gap, trajectoryFW = FrankWolfe.frank_wolfe(
+x, v, primal, dual_gap, status, trajectoryFW = FrankWolfe.frank_wolfe(
     x -> cf(x, xp),
     (str, x) -> cgrad!(str, x, xp),
     lmo,
@@ -78,7 +74,7 @@ x, v, primal, dual_gap, trajectoryFW = FrankWolfe.frank_wolfe(
 
 x0 = copy(x00)
 
-x, v, primal, dual_gap, trajectoryLCG = FrankWolfe.lazified_conditional_gradient(
+x, v, primal, dual_gap, status, trajectoryLCG = FrankWolfe.lazified_conditional_gradient(
     x -> cf(x, xp),
     (str, x) -> cgrad!(str, x, xp),
     lmo,
@@ -97,7 +93,7 @@ x, v, primal, dual_gap, trajectoryLCG = FrankWolfe.lazified_conditional_gradient
 
 x0 = copy(x00)
 
-x, v, primal, dual_gap, trajectoryBLCG = FrankWolfe.lazified_conditional_gradient(
+x, v, primal, dual_gap, status, trajectoryBLCG = FrankWolfe.lazified_conditional_gradient(
     x -> cf(x, xp),
     (str, x) -> cgrad!(str, x, xp),
     lmo,
@@ -116,7 +112,7 @@ x, v, primal, dual_gap, trajectoryBLCG = FrankWolfe.lazified_conditional_gradien
 
 x0 = copy(x00)
 
-x, v, primal, dual_gap, trajectoryLAFW = FrankWolfe.away_frank_wolfe(
+x, v, primal, dual_gap, status, trajectoryLAFW = FrankWolfe.away_frank_wolfe(
     x -> cf(x, xp),
     (str, x) -> cgrad!(str, x, xp),
     lmo,
@@ -136,7 +132,7 @@ x, v, primal, dual_gap, trajectoryLAFW = FrankWolfe.away_frank_wolfe(
 
 x0 = copy(x00)
 
-x, v, primal, dual_gap, trajectoryBCG, _ = FrankWolfe.blended_conditional_gradient(
+x, v, primal, dual_gap, status, trajectoryBCG, _ = FrankWolfe.blended_conditional_gradient(
     x -> cf(x, xp),
     (str, x) -> cgrad!(str, x, xp),
     lmo,
@@ -155,7 +151,7 @@ x, v, primal, dual_gap, trajectoryBCG, _ = FrankWolfe.blended_conditional_gradie
 
 x0 = copy(x00)
 
-x, v, primal, dual_gap, trajectoryBCG_ref, _ = FrankWolfe.blended_conditional_gradient(
+x, v, primal, dual_gap, status, trajectoryBCG_ref, _ = FrankWolfe.blended_conditional_gradient(
     x -> cf(x, xp),
     (str, x) -> cgrad!(str, x, xp),
     lmo,

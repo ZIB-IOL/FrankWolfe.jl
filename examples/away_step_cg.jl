@@ -1,11 +1,5 @@
 using FrankWolfe
-using ProgressMeter
-using Arpack
-using Plots
-using DoubleFloats
-using ReverseDiff
-
-import LinearAlgebra
+using LinearAlgebra
 
 include("../examples/plot_utils.jl")
 
@@ -17,19 +11,19 @@ xpi = rand(n);
 total = sum(xpi);
 const xp = xpi # ./ total;
 
-f(x) = LinearAlgebra.norm(x - xp)^2
+f(x) = norm(x - xp)^2
 function grad!(storage, x)
     @. storage = 2 * (x - xp)
 end
 
 # problem with active set updates and the ksparselmo
 lmo = FrankWolfe.KSparseLMO(40, 1.0);
-# lmo = FrankWolfe.ProbabilitySimplexOracle(1)
+# lmo = FrankWolfe.ProbabilitySimplexLMO(1)
 x0 = FrankWolfe.compute_extreme_point(lmo, zeros(n));
 
 FrankWolfe.benchmark_oracles(f, grad!, () -> rand(n), lmo; k=100)
 
-x, v, primal, dual_gap, trajectory = FrankWolfe.frank_wolfe(
+x, v, primal, dual_gap, status, trajectory = FrankWolfe.frank_wolfe(
     f,
     grad!,
     lmo,
@@ -43,7 +37,7 @@ x, v, primal, dual_gap, trajectory = FrankWolfe.frank_wolfe(
     trajectory=true,
 );
 
-x, v, primal, dual_gap, trajectory_away, active_set = FrankWolfe.away_frank_wolfe(
+x, v, primal, dual_gap, status, trajectory_away, active_set = FrankWolfe.away_frank_wolfe(
     f,
     grad!,
     lmo,
@@ -58,7 +52,7 @@ x, v, primal, dual_gap, trajectory_away, active_set = FrankWolfe.away_frank_wolf
     trajectory=true,
 );
 
-x, v, primal, dual_gap, trajectory_away_outplace, active_set = FrankWolfe.away_frank_wolfe(
+x, v, primal, dual_gap, status, trajectory_away_outplace, active_set = FrankWolfe.away_frank_wolfe(
     f,
     grad!,
     lmo,
@@ -75,6 +69,6 @@ x, v, primal, dual_gap, trajectory_away_outplace, active_set = FrankWolfe.away_f
 );
 
 data = [trajectory, trajectory_away, trajectory_away_outplace]
-label = ["FW" "AFW" "MAFW"]
+label = ["FW", "AFW", "MAFW"]
 
 plot_trajectories(data, label)

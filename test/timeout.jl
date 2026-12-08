@@ -1,3 +1,6 @@
+module Test_timeout
+
+using Test
 using FrankWolfe
 using LinearAlgebra
 using SparseArrays
@@ -7,7 +10,7 @@ using SparseArrays
     function grad!(storage, x)
         return storage .= 2x
     end
-    lmo_prob = FrankWolfe.ProbabilitySimplexOracle(1)
+    lmo_prob = FrankWolfe.ProbabilitySimplexLMO(1)
     x0 = FrankWolfe.compute_extreme_point(lmo_prob, spzeros(5))
     @test abs(
         FrankWolfe.frank_wolfe(
@@ -17,7 +20,7 @@ using SparseArrays
             x0,
             max_iteration=1000,
             line_search=FrankWolfe.Agnostic(),
-            verbose=true,
+            verbose=false,
         )[3] - 0.2,
     ) < 1.0e-5
     @test abs(
@@ -40,7 +43,7 @@ using SparseArrays
             x0,
             max_iteration=1000,
             line_search=FrankWolfe.Goldenratio(),
-            verbose=true,
+            verbose=false,
         )[3] - 0.2,
     ) < 1.0e-5
     @test abs(
@@ -129,6 +132,18 @@ using SparseArrays
             lmo_prob,
             x0,
             max_iteration=1000,
+            line_search=FrankWolfe.AdaptiveZerothOrder(L_est=100.0),
+            verbose=false,
+            momentum=0.9,
+        )[3] - 0.2,
+    ) < 1.0e-3
+    @test abs(
+        FrankWolfe.frank_wolfe(
+            f,
+            grad!,
+            lmo_prob,
+            x0,
+            max_iteration=1000,
             line_search=FrankWolfe.Adaptive(L_est=100.0),
             verbose=false,
             momentum=0.9,
@@ -153,6 +168,18 @@ using SparseArrays
             lmo_prob,
             x0,
             max_iteration=1000,
+            line_search=FrankWolfe.AdaptiveZerothOrder(L_est=100.0),
+            verbose=false,
+            momentum=0.5,
+        )[3] - 0.2,
+    ) < 1.0e-3
+    @test abs(
+        FrankWolfe.frank_wolfe(
+            f,
+            grad!,
+            lmo_prob,
+            x0,
+            max_iteration=1000,
             line_search=FrankWolfe.Adaptive(L_est=100.0),
             verbose=false,
             momentum=0.9,
@@ -160,3 +187,5 @@ using SparseArrays
         )[3] - 0.2,
     ) < 1.0e-3
 end
+
+end # module

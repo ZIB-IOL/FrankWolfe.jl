@@ -10,16 +10,17 @@
 # ```math
 # Q = [-1,0]^n ~.
 # ```
-# The goal is to find either a point in the intersection, `` x \in P \cap Q``, or a pair of points, ``(x_P, x_Q) \in P \times Q``, which attains minimal distance between ``P`` and ``Q``, 
+# The goal is to find a point that lies both in ``P`` and ``Q``. We do this by reformulating the problem first.
+# Instead of finding a point in the intersection ``P \cap Q``, we search for a pair of points, ``(x_P, x_Q)`` in the Cartesian product ``P \times Q``, which attains minimal distance between ``P`` and ``Q``,
 # ```math
 # \|x_P - x_Q\|_2 = \min_{(x,y) \in P \times Q} \|x - y \|_2 ~.
 # ```
 
 using FrankWolfe
-include("../examples/plot_utils.jl")
 
 # ## Setting up objective, gradient and linear minimization oracles
-# Since we only consider the feasibility problem the objective function as well as the gradient are zero.
+# Alternating Linear Minimization (ALM) allows for an additional objective such that one can optimize over an intersection of sets instead of finding only feasible points.
+# Since this example only considers the feasibility, we set the objective function as well as the gradient to zero.
 
 n = 20
 
@@ -30,8 +31,8 @@ function grad!(storage, x)
 end
 
 
-lmo1 = FrankWolfe.ProbabilitySimplexOracle(1.0)
-lmo2 = FrankWolfe.ScaledBoundLInfNormBall(-ones(n), zeros(n))
+lmo1 = FrankWolfe.ProbabilitySimplexLMO(1.0)
+lmo2 = FrankWolfe.BoxLMO(-ones(n), zeros(n))
 lmos = (lmo1, lmo2)
 
 x0 = rand(n)
@@ -41,13 +42,14 @@ target_tolerance = 1e-6
 trajectories = [];
 
 # ## Running Alternating Linear Minimization
-# We run Alternating Linear Minimization (ALM) with [`FrankWolfe.block_coordinate_frank_wolfe`](@ref).
-# This method allows three different update orders, `FullUpdate`, `CyclicUpdate` and `Stochasticupdate`.
-# Accordingly both blocks are updated either simulatenously, sequentially or in random order.
+# The method [`FrankWolfe.alternating_linear_minimization`](@ref) is not a FrankWolfe method itself. It is a wrapper translating a problem over the intersection of multiple sets to a problem over the product space.
+# ALM can be called with any FW method. The default choice though is [`FrankWolfe.block_coordinate_frank_wolfe`](@ref) as it allows to update the blocks separately.
+# There are three different update orders implemented, `FullUpdate`, `CyclicUpdate` and `StochasticUpdate`.
+# Accordingly both blocks are updated either simultaneously, sequentially or in random order.
 
 for order in [FrankWolfe.FullUpdate(), FrankWolfe.CyclicUpdate(), FrankWolfe.StochasticUpdate()]
 
-    _, _, _, _, _, alm_trajectory = FrankWolfe.alternating_linear_minimization(
+    alm_res = FrankWolfe.alternating_linear_minimization(
         FrankWolfe.block_coordinate_frank_wolfe,
         f,
         grad!,
@@ -58,13 +60,13 @@ for order in [FrankWolfe.FullUpdate(), FrankWolfe.CyclicUpdate(), FrankWolfe.Sto
         trajectory=true,
         epsilon=target_tolerance,
     )
-    push!(trajectories, alm_trajectory)
+    push!(trajectories, alm_res.traj_data)
 end
 
-# As an alternative to Block-Coordiante Frank-Wolfe (BCFW), one can also run alternating linear minimization with standard Frank-Wolfe algorithm.
-# These methods perform then the full (simulatenous) update at each iteration. In this example we also use [`FrankWolfe.away_frank_wolfe`](@ref).
+# As an alternative to Block-Coordinate Frank-Wolfe (BCFW), one can also run alternating linear minimization with standard Frank-Wolfe algorithm.
+# These methods perform then the full (simultaneous) update at each iteration. In this example we also use [`FrankWolfe.away_frank_wolfe`](@ref).
 
-_, _, _, _, _, afw_trajectory = FrankWolfe.alternating_linear_minimization(
+afw_res = FrankWolfe.alternating_linear_minimization(
     FrankWolfe.away_frank_wolfe,
     f,
     grad!,
@@ -74,11 +76,11 @@ _, _, _, _, _, afw_trajectory = FrankWolfe.alternating_linear_minimization(
     trajectory=true,
     epsilon=target_tolerance,
 )
-push!(trajectories, afw_trajectory);
+push!(trajectories, afw_res.traj_data);
 
 # ## Running Alternating Projections
 # Unlike ALM, Alternating Projections (AP) is only suitable for feasibility problems. One omits the objective and gradient as parameters.
-_, _, _, _, ap_trajectory = FrankWolfe.alternating_projections(
+ap_res = FrankWolfe.alternating_projections(
     lmos,
     x0,
     trajectory=true,
@@ -86,7 +88,7 @@ _, _, _, _, ap_trajectory = FrankWolfe.alternating_projections(
     print_iter=100,
     epsilon=target_tolerance,
 )
-push!(trajectories, ap_trajectory);
+push!(trajectories, ap_res.traj_data);
 
 # ## Plotting the resulting trajectories
 

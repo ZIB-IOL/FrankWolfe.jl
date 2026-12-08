@@ -1,7 +1,14 @@
+module Test_tracking
+
 using Test
 using LinearAlgebra
 using SparseArrays
 using FrankWolfe
+using Random
+using StableRNGs
+
+rng = StableRNG(42)
+Random.seed!(rng, 42)
 
 @testset "Tracking Testset" begin
     f(x) = norm(x)^2
@@ -11,8 +18,8 @@ using FrankWolfe
 
     x = zeros(6)
     gradient = similar(x)
-    rhs = 10 * rand()
-    lmo = FrankWolfe.ProbabilitySimplexOracle(rhs)
+    rhs = 10 * rand(rng)
+    lmo = FrankWolfe.ProbabilitySimplexLMO(rhs)
     direction = zeros(6)
     direction[1] = -1
 
@@ -41,14 +48,14 @@ using FrankWolfe
     end
 end
 
-@testset "Testing vanilla Frank-Wolfe with various step size and momentum strategies" begin
+@testset "Testing vanilla Frank-Wolfe" begin
     f(x) = norm(x)^2
 
     function grad!(storage, x)
         @. storage = 2x
     end
 
-    lmo = FrankWolfe.ProbabilitySimplexOracle(1)
+    lmo = FrankWolfe.ProbabilitySimplexLMO(1)
 
     tf = FrankWolfe.TrackingObjective(f, 0)
     tgrad! = FrankWolfe.TrackingGradient(grad!, 0)
@@ -68,7 +75,7 @@ end
         trajectory=true,
         callback=nothing,
         traj_data=storage,
-        verbose=true,
+        verbose=false,
     )
 
     @test length(storage[1]) == 5
@@ -79,14 +86,14 @@ end
     @test tlmo.counter == niters + 1 # x0 computation and initialization
 end
 
-@testset "Testing lazified Frank-Wolfe with various step size and momentum strategies" begin
+@testset "Testing lazified Frank-Wolfe" begin
     f(x) = norm(x)^2
 
     function grad!(storage, x)
         @. storage = 2x
     end
 
-    lmo = FrankWolfe.ProbabilitySimplexOracle(1)
+    lmo = FrankWolfe.ProbabilitySimplexLMO(1)
 
     tf = FrankWolfe.TrackingObjective(f, 0)
     tgrad! = FrankWolfe.TrackingGradient(grad!, 0)
@@ -116,3 +123,5 @@ end
     # lazification
     @test tlmo.counter < niters
 end
+
+end # module

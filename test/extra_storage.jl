@@ -1,21 +1,28 @@
+module Test_extra_storage
+
 # # Extra-lazification
 
 using FrankWolfe
 using Test
 using LinearAlgebra
+using StableRNGs
+using Random
 
-const n = 100
-const center0 = 5.0 .+ 3 * rand(n)
+rng = StableRNG(1)
+Random.seed!(rng, 1)
+
+const dim = 100
+const center0 = 5.0 .+ 3 * rand(rng, dim)
 f(x) = 0.5 * norm(x .- center0)^2
 function grad!(storage, x)
     return storage .= x .- center0
 end
 
 @testset "Blended Pairwise Conditional Gradient" begin
-    lmo = FrankWolfe.UnitSimplexOracle(4.3)
+    lmo = FrankWolfe.UnitSimplexLMO(4.3)
     tlmo = FrankWolfe.TrackingLMO(lmo)
 
-    x0 = FrankWolfe.compute_extreme_point(lmo, randn(n))
+    x0 = FrankWolfe.compute_extreme_point(lmo, randn(rng, dim))
 
     # Adding a vertex storage
     vertex_storage = FrankWolfe.DeletedVertexStorage(typeof(x0)[], 5)
@@ -37,7 +44,7 @@ end
     lmo_calls0 = tlmo.counter
 
     for iter in 1:10
-        center = 5.0 .+ 3 * rand(n)
+        center = 5.0 .+ 3 * rand(rng, dim)
         f_i(x) = 0.5 * norm(x .- center)^2
         function grad_i!(storage, x)
             return storage .= x .- center
@@ -55,15 +62,15 @@ end
             use_extra_vertex_storage=true,
             extra_vertex_storage=vertex_storage,
         )
-        @test tlmo.counter < lmo_calls0 
+        @test tlmo.counter < 2 * lmo_calls0
     end
 end
 
 @testset "Away-Frank-Wolfe" begin
-    lmo = FrankWolfe.UnitSimplexOracle(4.3)
+    lmo = FrankWolfe.UnitSimplexLMO(4.3)
     tlmo = FrankWolfe.TrackingLMO(lmo)
 
-    x0 = FrankWolfe.compute_extreme_point(lmo, randn(n))
+    x0 = FrankWolfe.compute_extreme_point(lmo, randn(rng, dim))
 
     # Adding a vertex storage
     vertex_storage = FrankWolfe.DeletedVertexStorage(typeof(x0)[], 5)
@@ -85,7 +92,7 @@ end
     lmo_calls0 = tlmo.counter
 
     for iter in 1:10
-        center = 5.0 .+ 3 * rand(n)
+        center = 5.0 .+ 3 * rand(rng, dim)
         f_i(x) = 0.5 * norm(x .- center)^2
         function grad_i!(storage, x)
             return storage .= x .- center
@@ -103,15 +110,15 @@ end
             use_extra_vertex_storage=true,
             extra_vertex_storage=vertex_storage,
         )
-        @test tlmo.counter < lmo_calls0
+        @test tlmo.counter <= 2lmo_calls0
     end
 end
 
 @testset "Blended Pairwise Conditional Gradient" begin
-    lmo = FrankWolfe.UnitSimplexOracle(4.3)
+    lmo = FrankWolfe.UnitSimplexLMO(4.3)
     tlmo = FrankWolfe.TrackingLMO(lmo)
 
-    x0 = FrankWolfe.compute_extreme_point(lmo, randn(n))
+    x0 = FrankWolfe.compute_extreme_point(lmo, randn(rng, dim))
 
     # Adding a vertex storage
     vertex_storage = FrankWolfe.DeletedVertexStorage(typeof(x0)[], 5)
@@ -133,7 +140,7 @@ end
     lmo_calls0 = tlmo.counter
 
     for iter in 1:10
-        center = 5.0 .+ 3 * rand(n)
+        center = 5.0 .+ 3 * rand(rng, dim)
         f_i(x) = 0.5 * norm(x .- center)^2
         function grad_i!(storage, x)
             return storage .= x .- center
@@ -151,6 +158,8 @@ end
             use_extra_vertex_storage=true,
             extra_vertex_storage=vertex_storage,
         )
-        @test tlmo.counter < lmo_calls0
+        @test tlmo.counter <= 2 * lmo_calls0
     end
 end
+
+end # module

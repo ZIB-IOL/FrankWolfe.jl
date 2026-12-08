@@ -16,6 +16,14 @@ Pages = ["fw_algorithms.jl"]
 
 ```@docs
 FrankWolfe.block_coordinate_frank_wolfe
+FrankWolfe.adaptive_block_coordinate_frank_wolfe
+```
+
+## Stochastic Frank-Wolfe
+
+```@autodocs
+Modules = [FrankWolfe]
+Pages = ["stochastic_fw.jl"]
 ```
 
 ## Active-set based methods
@@ -30,6 +38,13 @@ Modules = [FrankWolfe]
 Pages = ["afw.jl"]
 ```
 
+### Pairwise Frank-Wolfe
+
+```@autodocs
+Modules = [FrankWolfe]
+Pages = ["src/pairwise.jl"]
+```
+
 ### Blended Conditional Gradient
 
 ```@autodocs
@@ -41,18 +56,33 @@ Pages = ["blended_cg.jl"]
 
 ```@autodocs
 Modules = [FrankWolfe]
-Pages = ["pairwise.jl"]
+Pages = ["blended_pairwise.jl"]
+```
+
+### Corrective Frank-Wolfe
+
+```@autodocs
+Modules = [FrankWolfe]
+Pages = ["corrective_frankwolfe.jl", "corrective_step_interface.jl"]
+```
+
+## Decomposition-invariant methods
+
+```@autodocs
+Modules = [FrankWolfe]
+Pages = ["dicg.jl"]
 ```
 
 ## Alternating Methods
 
-Problems over intersections of convex sets, i.e. 
+Problems over intersections of convex sets, i.e.
 ```math
 \min_{x \in \bigcap_{i=1}^n P_i} f(x),
 ```
 pose a challenge as one has to combine the information of two or more LMOs.
 
-[`FrankWolfe.alternating_linear_minimization`](@ref) converts the problem into a series of subproblems over single sets. To find a point within the intersection, one minimizes both the distance to the iterates of the other subproblems and the original objective function. 
+[`FrankWolfe.alternating_linear_minimization`](@ref) converts the problem over the intersection of sets into a series of subproblems over single sets.
+To find a point within the intersection, one minimizes both the distance to the iterates of the other subproblems and the original objective function.
 
 [`FrankWolfe.alternating_projections`](@ref) solves feasibility problems over intersections of feasible regions.
 
@@ -61,8 +91,15 @@ Modules = [FrankWolfe]
 Pages = ["alternating_methods.jl"]
 ```
 
+## Difference-of-Convex Algorithm with Frank-Wolfe
+
+```@autodocs
+Modules = [FrankWolfe]
+Pages = ["dca.jl"]
+```
+
 ## Index
 
 ```@index
-Pages = ["2_algorithms.md"]
+Pages = ["1_algorithms.md"]
 ```
