@@ -35,6 +35,7 @@ struct OutplaceEmphasis <: MemoryEmphasis end
     ST_AWAY = 6
     ST_PAIRWISE = 7
     ST_DROP = 8
+    ST_WEAKSEP = 9
     ST_SIMPLEXDESCENT = 101
     ST_DCA_OUTER = 201
     ST_LAST = 1000
@@ -50,6 +51,7 @@ const steptype_string = (
     ST_AWAY="A",
     ST_PAIRWISE="P",
     ST_DROP="D",
+    ST_WEAKSEP="W",
     ST_SIMPLEXDESCENT="SD",
     ST_DCA_OUTER="DCA",
     ST_LAST="Last",

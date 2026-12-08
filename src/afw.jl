@@ -41,6 +41,7 @@ function away_frank_wolfe(
     linesearch_workspace=nothing,
     recompute_last_vertex=true,
     d_container=nothing,
+    weak_separation=false,
 )
     # add the first vertex to active set from initialization
     active_set = ActiveSet([(1.0, x0)])
@@ -74,6 +75,7 @@ function away_frank_wolfe(
         linesearch_workspace=linesearch_workspace,
         recompute_last_vertex=recompute_last_vertex,
         d_container=d_container,
+        weak_separation=weak_separation,
     )
 end
 
@@ -107,6 +109,7 @@ function away_frank_wolfe(
     linesearch_workspace=nothing,
     recompute_last_vertex=true,
     d_container=nothing,
+    weak_separation=false,
 ) where {AT,R}
     # format string for output of the algorithm
     format_string = "%6s %13s %14e %14e %14e %14e %14e %14i\n"
@@ -164,7 +167,7 @@ function away_frank_wolfe(
         )
         grad_type = typeof(gradient)
         println(
-            "GRADIENT_TYPE: $grad_type LAZY: $lazy lazy_tolerance: $lazy_tolerance MOMENTUM: $momentum AWAYSTEPS: $away_steps",
+            "GRADIENT_TYPE: $grad_type LAZY: $lazy lazy_tolerance: $lazy_tolerance WEAK_SEPARATION: $weak_separation MOMENTUM: $momentum AWAYSTEPS: $away_steps",
         )
         println("LMO: $(typeof(lmo))")
         if (use_extra_vertex_storage || add_dropped_vertices) && extra_vertex_storage === nothing
@@ -235,10 +238,21 @@ function away_frank_wolfe(
                         extra_vertex_storage=extra_vertex_storage,
                         lazy_tolerance=lazy_tolerance,
                         memory_mode=memory_mode,
+                        weak_separation=weak_separation,
                     )
             else
                 d, vertex, index, gamma_max, phi_value, away_step_taken, fw_step_taken, step_type =
-                    afw_step(x, gradient, lmo, active_set, epsilon, d, memory_mode=memory_mode)
+                    afw_step(
+                        x,
+                        gradient,
+                        lmo,
+                        active_set,
+                        epsilon,
+                        d;
+                        memory_mode=memory_mode,
+                        weak_separation=weak_separation,
+                        lazy_tolerance=lazy_tolerance,
+                    )
             end
         else
             d, vertex, index, gamma_max, phi_value, away_step_taken, fw_step_taken, step_type =
@@ -449,6 +463,7 @@ function lazy_afw_step(
     extra_vertex_storage=nothing,
     lazy_tolerance=2.0,
     memory_mode::MemoryEmphasis=InplaceEmphasis(),
+    weak_separation=false,
 )
     _, v, v_loc, _, a_lambda, a, a_loc, _, _ = active_set_argminmax(active_set, gradient)
     #Do lazy FW step
@@ -478,22 +493,33 @@ function lazy_afw_step(
             index = a_loc
             #Resort to calling the LMO
         else
+            lazy_threshold = grad_dot_x - phi_value / lazy_tolerance
             # optionally: try vertex storage
+            found_better_vertex = false
             if use_extra_vertex_storage
-                lazy_threshold = dot(gradient, x) - phi_value / lazy_tolerance
                 (found_better_vertex, new_forward_vertex) =
                     storage_find_argmin_vertex(extra_vertex_storage, gradient, lazy_threshold)
                 if found_better_vertex
                     @debug("Found acceptable lazy vertex in storage")
                     v = new_forward_vertex
                     step_type = ST_LAZYSTORAGE
+                end
+            end
+            if !found_better_vertex
+                # compute a new vertex with the exact or weak separation oracle
+                if weak_separation
+                    # an inexact vertex guarantees ⟨∇f(x), x - v⟩ ≥ phi_value / lazy_tolerance
+                    (v, weak_gap) = weak_separation_or_exact_vertex(
+                        lmo,
+                        gradient,
+                        grad_dot_x,
+                        phi_value / lazy_tolerance,
+                    )
+                    step_type = iszero(weak_gap) ? ST_REGULAR : ST_WEAKSEP
                 else
                     v = compute_extreme_point(lmo, gradient)
                     step_type = ST_REGULAR
                 end
-            else
-                v = compute_extreme_point(lmo, gradient)
-                step_type = ST_REGULAR
             end
             # Real dual gap promises enough progress.
             grad_dot_fw_vertex = dot(v, gradient)
@@ -506,6 +532,7 @@ function lazy_afw_step(
                 fw_step_taken = true
                 index = -1
             else # Lower our expectation for progress.
+                # note: an inexact weak separation vertex always meets the lazy threshold
                 step_type = ST_DUALSTEP
                 phi_value = min(dual_gap, phi_value / 2.0)
                 gamma_max = zero(a_lambda)
@@ -527,14 +554,29 @@ function afw_step(
     epsilon,
     d;
     memory_mode::MemoryEmphasis=InplaceEmphasis(),
+    weak_separation=false,
+    lazy_tolerance=2.0,
 )
     _, _, _, _, a_lambda, a, a_loc = active_set_argminmax(active_set, gradient)
-    v = compute_extreme_point(lmo, gradient)
     grad_dot_x = dot(x, gradient)
     away_gap = dot(a, gradient) - grad_dot_x
+    (v, weak_gap) = if weak_separation
+        # A FW step is taken if ⟨∇f(x), x - v⟩ ≥ away_gap, i.e., ⟨∇f(x), v⟩ ≤ ⟨∇f(x), x⟩ - away_gap.
+        # We require lazy_tolerance times more progress from an inexact vertex
+        # to promote away steps when possible (and therefore sparsity),
+        # and at least epsilon progress so that an inexact vertex always yields a FW step.
+        weak_separation_or_exact_vertex(
+            lmo,
+            gradient,
+            grad_dot_x,
+            max(lazy_tolerance * away_gap, epsilon),
+        )
+    else
+        (compute_extreme_point(lmo, gradient), zero(away_gap))
+    end
     dual_gap = grad_dot_x - dot(v, gradient)
     if dual_gap >= away_gap && dual_gap >= epsilon
-        step_type = ST_REGULAR
+        step_type = iszero(weak_gap) ? ST_REGULAR : ST_WEAKSEP
         gamma_max = one(a_lambda)
         d = muladd_memory_mode(memory_mode, d, x, v)
         vertex = v
@@ -558,7 +600,15 @@ function afw_step(
         fw_step_taken = false
         index = -1
     end
-    return d, vertex, index, gamma_max, dual_gap, away_step_taken, fw_step_taken, step_type
+    # dual_gap + weak_gap is an upper bound on the FW gap
+    return d,
+    vertex,
+    index,
+    gamma_max,
+    dual_gap + weak_gap,
+    away_step_taken,
+    fw_step_taken,
+    step_type
 end
 
 function fw_step(x, gradient, lmo, epsilon, d; memory_mode::MemoryEmphasis=InplaceEmphasis())

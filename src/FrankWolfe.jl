@@ -25,7 +25,7 @@ import Hungarian
 import Arpack
 
 export frank_wolfe, lazified_conditional_gradient, away_frank_wolfe
-export blended_conditional_gradient, compute_extreme_point
+export blended_conditional_gradient, compute_extreme_point, compute_weak_separation_point
 
 include("docstrings.jl")
 include("abstract_oracles.jl")

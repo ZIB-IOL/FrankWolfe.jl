@@ -36,6 +36,7 @@ function blended_pairwise_conditional_gradient(
     add_dropped_vertices=false,
     use_extra_vertex_storage=false,
     recompute_last_vertex=true,
+    weak_separation=false,
 )
     # add the first vertex to active set from initialization
     active_set = ActiveSet([(1.0, x0)])
@@ -65,6 +66,7 @@ function blended_pairwise_conditional_gradient(
         add_dropped_vertices=add_dropped_vertices,
         use_extra_vertex_storage=use_extra_vertex_storage,
         recompute_last_vertex=recompute_last_vertex,
+        weak_separation=weak_separation,
     )
 end
 
@@ -99,6 +101,7 @@ function blended_pairwise_conditional_gradient(
     use_extra_vertex_storage=false,
     recompute_last_vertex=true,
     d_container=nothing,
+    weak_separation=false,
 ) where {AT,R}
 
     # format string for output of the algorithm
@@ -150,7 +153,9 @@ function blended_pairwise_conditional_gradient(
             "MEMORY_MODE: $memory_mode STEPSIZE: $line_search EPSILON: $epsilon MAXITERATION: $max_iteration TYPE: $NumType",
         )
         grad_type = typeof(gradient)
-        println("GRADIENT_TYPE: $grad_type LAZY: $lazy sparsity_control: $sparsity_control")
+        println(
+            "GRADIENT_TYPE: $grad_type LAZY: $lazy sparsity_control: $sparsity_control WEAK_SEPARATION: $weak_separation",
+        )
         println("LMO: $(typeof(lmo))")
         if use_extra_vertex_storage && !lazy
             @info("vertex storage only used in lazy mode")
@@ -168,6 +173,8 @@ function blended_pairwise_conditional_gradient(
     phi_value = max(0, dot(gradient, x) - dot(gradient, v))
     local_gap = zero(phi_value)
     dual_gap = phi_value
+    # gap of the last weak separation call, zero when the vertex is exact
+    weak_gap = zero(phi_value)
     gamma = one(phi_value)
 
     if linesearch_workspace === nothing
@@ -214,11 +221,25 @@ function blended_pairwise_conditional_gradient(
         dot_forward_vertex = dot(gradient, v_local)
         dot_away_vertex = dot(gradient, a)
         local_gap = dot_away_vertex - dot_forward_vertex
+        weak_gap = zero(weak_gap)
         if !lazy
             if t > 1
-                v = compute_extreme_point(lmo, gradient)
-                dual_gap = dot(gradient, x) - dot(gradient, v)
-                phi_value = dual_gap
+                dot_x = dot(gradient, x)
+                if weak_separation
+                    # an inexact vertex v must satisfy ⟨∇f(x), x - v⟩ ≥ sparsity_control * local_gap
+                    # so that a FW step is taken instead of a local pairwise step
+                    (v, weak_gap) = weak_separation_or_exact_vertex(
+                        lmo,
+                        gradient,
+                        dot_x,
+                        max(local_gap * sparsity_control, epsilon),
+                    )
+                else
+                    v = compute_extreme_point(lmo, gradient)
+                end
+                dual_gap = dot_x - dot(gradient, v)
+                # upper bound on the FW gap
+                phi_value = dual_gap + weak_gap
                 # x is epsilon-optimal, stop before a local step moves away from it
                 if phi_value < max(epsilon, eps(epsilon))
                     break
@@ -292,18 +313,32 @@ function blended_pairwise_conditional_gradient(
                         v = new_forward_vertex
                         step_type = ST_LAZYSTORAGE
                     else
-                        v = compute_extreme_point(lmo, gradient)
-                        step_type = ST_REGULAR
+                        (v, weak_gap) = _bpcg_lazy_vertex(
+                            lmo,
+                            gradient,
+                            dot(gradient, x),
+                            max(epsilon, phi_value / sparsity_control),
+                            weak_separation,
+                            weak_gap,
+                        )
+                        step_type = iszero(weak_gap) ? ST_REGULAR : ST_WEAKSEP
                     end
                 else
                     # for t == 1, v is already computed before first iteration
                     if t > 1
-                        v = compute_extreme_point(lmo, gradient)
+                        (v, weak_gap) = _bpcg_lazy_vertex(
+                            lmo,
+                            gradient,
+                            dot(gradient, x),
+                            max(epsilon, phi_value / sparsity_control),
+                            weak_separation,
+                            weak_gap,
+                        )
                     end
-                    step_type = ST_REGULAR
+                    step_type = iszero(weak_gap) ? ST_REGULAR : ST_WEAKSEP
                 end
             else # Set the correct flag step.
-                step_type = ST_REGULAR
+                step_type = iszero(weak_gap) ? ST_REGULAR : ST_WEAKSEP
             end
             vertex_taken = v
             dual_gap = dot(gradient, x) - dot(gradient, v)
@@ -381,8 +416,10 @@ function blended_pairwise_conditional_gradient(
                     active_set_update!(active_set, gamma, v, renorm, v_index)
                 end
             else # dual step
-                # we only update the dual gap if the step was regular (not lazy from discarded set)
-                if step_type != ST_LAZYSTORAGE
+                # we only update the dual gap if the step was regular
+                # (not lazy from discarded set, nor from an inexact weak separation vertex,
+                # which can only end up here after the cleanup of an epsilon-optimal iterate)
+                if step_type == ST_REGULAR
                     phi_value = phi_value / sparsity_control
                     @debug begin
                         @assert step_type == ST_REGULAR
@@ -392,7 +429,7 @@ function blended_pairwise_conditional_gradient(
                             error("dual gap estimation error $g $dual_gap")
                         end
                     end
-                else
+                elseif step_type == ST_LAZYSTORAGE
                     @info "useless step"
                 end
                 step_type = ST_DUALSTEP
@@ -521,4 +558,12 @@ function blended_pairwise_conditional_gradient(
         traj_data=traj_data,
         active_set=active_set,
     )
+end
+
+# computes a new forward vertex in lazy BPCG, with the weak separation oracle if requested
+function _bpcg_lazy_vertex(lmo, gradient, dot_x, required_progress, weak_separation, weak_gap)
+    if weak_separation
+        return weak_separation_or_exact_vertex(lmo, gradient, dot_x, required_progress)
+    end
+    return compute_extreme_point(lmo, gradient), zero(weak_gap)
 end

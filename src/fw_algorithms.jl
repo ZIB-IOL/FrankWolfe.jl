@@ -302,6 +302,7 @@ function lazified_conditional_gradient(
     linesearch_workspace=nothing,
     x_container=nothing,
     d_container=nothing,
+    weak_separation=false,
 )
 
     # format string for output of the algorithm
@@ -375,7 +376,9 @@ function lazified_conditional_gradient(
             "MEMORY_MODE: $memory_mode STEPSIZE: $line_search EPSILON: $epsilon MAXITERATION: $max_iteration sparsity_control: $sparsity_control TYPE: $NumType",
         )
         grad_type = typeof(gradient)
-        println("GRADIENT_TYPE: $grad_type CACHESIZE $cache_size GREEDYCACHE: $greedy_lazy")
+        println(
+            "GRADIENT_TYPE: $grad_type CACHESIZE $cache_size GREEDYCACHE: $greedy_lazy WEAK_SEPARATION: $weak_separation",
+        )
         println("LMO: $(typeof(lmo))")
     end
 
@@ -416,8 +419,30 @@ function lazified_conditional_gradient(
             primal = f(x)
         end
 
-        v = compute_extreme_point(lmo, gradient, threshold=threshold, greedy=greedy_lazy)
         step_type = ST_LAZY
+        if weak_separation
+            # if no cached vertex meets the threshold, the weak separation oracle of lmo_base is called
+            cache_length = length(lmo)
+            v, weak_gap = compute_weak_separation_point(
+                lmo,
+                gradient,
+                threshold;
+                greedy=greedy_lazy,
+                weak_separation=true,
+            )
+            if length(lmo) > cache_length && !iszero(weak_gap)
+                step_type = ST_WEAKSEP
+                if dot(gradient, v) > threshold
+                    # inexact vertex not meeting the threshold (e.g. floating-point errors),
+                    # call the exact oracle instead
+                    v = compute_extreme_point(lmo_base, gradient)
+                    push!(lmo.vertices, v)
+                    step_type = ST_LAZY
+                end
+            end
+        else
+            v = compute_extreme_point(lmo, gradient, threshold=threshold, greedy=greedy_lazy)
+        end
         if dot(gradient, v) > threshold
             step_type = ST_DUALSTEP
             dual_gap = dot(gradient, x) - dot(gradient, v)

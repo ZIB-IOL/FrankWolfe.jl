@@ -22,6 +22,48 @@ All LMOs should accept keyword arguments that they can ignore.
 function compute_extreme_point end
 
 """
+    compute_weak_separation_point(lmo, direction, max_value; kwargs...) -> (vertex, gap)
+
+Weak separation oracle for a given LMO.
+Unlike [`compute_extreme_point`](@ref), `compute_weak_separation_point` may return a suboptimal `vertex`,
+which must still be a valid extreme point of the feasible set.
+
+If an inexact vertex is returned:
+- `⟨vertex, direction⟩ ≤ max_value`, i.e., the vertex achieves the required improvement;
+- `⟨vertex, direction⟩ ≤ ⟨v_opt, direction⟩ + gap` with `v_opt` an exact minimizer.
+  If the algorithm computing the vertex provides an optimality bound, `gap` must be valid;
+  otherwise (e.g., the vertex comes from a heuristic) `gap = Inf`.
+
+Otherwise, the oracle returns an exact minimizer, in which case `⟨vertex, direction⟩`
+may be greater than `max_value` and `gap` must be zero.
+
+The default implementation calls [`compute_extreme_point`](@ref) and returns a zero gap.
+"""
+function compute_weak_separation_point(lmo, direction, max_value; kwargs...)
+    v = compute_extreme_point(lmo, direction; kwargs...)
+    gap = zero(eltype(v)) * zero(eltype(direction))
+    return v, gap
+end
+
+"""
+    weak_separation_or_exact_vertex(lmo, direction, dot_x, required_progress)
+
+Internal helper calling the weak separation oracle of `lmo` to find a vertex `v` with
+`dot_x - ⟨v, direction⟩ ≥ required_progress`, where `dot_x = ⟨x, direction⟩`.
+If the oracle returns an inexact vertex that does not achieve the required progress
+(e.g., because of floating-point errors), the exact LMO is called instead.
+Returns `(v, gap)` as [`compute_weak_separation_point`](@ref).
+"""
+function weak_separation_or_exact_vertex(lmo, direction, dot_x, required_progress)
+    (v, gap) = compute_weak_separation_point(lmo, direction, dot_x - required_progress)
+    if !iszero(gap) && dot_x - dot(v, direction) < required_progress
+        v = compute_extreme_point(lmo, direction)
+        gap = zero(gap)
+    end
+    return v, gap
+end
+
+"""
     CachedLMO{LMO}
 
 Oracle wrapping another one of type `LMO`.
@@ -70,6 +112,29 @@ function compute_extreme_point(
         lmo.last_vertex = v
     end
     return v
+end
+
+# the gap is zero if the inner oracle is called, infinite if the cached vertex is returned
+function compute_weak_separation_point(
+    lmo::SingleLastCachedLMO,
+    direction,
+    max_value;
+    store_cache=true,
+    kwargs...,
+)
+    if lmo.last_vertex !== nothing && isfinite(max_value)
+        # cache is a sufficiently-decreasing direction
+        if dot(lmo.last_vertex, direction) ≤ max_value
+            T = promote_type(eltype(lmo.last_vertex), eltype(direction))
+            return lmo.last_vertex, T(Inf)
+        end
+    end
+    v = compute_extreme_point(lmo.inner, direction; kwargs...)
+    if store_cache
+        lmo.last_vertex = v
+    end
+    T = promote_type(eltype(v), eltype(direction))
+    return v, zero(T)
 end
 
 function Base.empty!(lmo::SingleLastCachedLMO)
@@ -253,6 +318,61 @@ function compute_extreme_point(
         end
     end
     return v
+end
+
+"""
+    compute_weak_separation_point(lmo::VectorCacheLMO, direction, max_value; store_cache=true, greedy=false, weak_separation=false, kwargs...)
+
+Looks up the cache for a vertex `v` with `⟨v, direction⟩ ≤ max_value`, returned with an infinite gap.
+If `greedy`, the first such vertex found is returned, otherwise the best one in the cache.
+If no cached vertex satisfies the condition, the inner oracle is called:
+its weak separation oracle if `weak_separation` is `true`, its exact LMO otherwise.
+"""
+function compute_weak_separation_point(
+    lmo::VectorCacheLMO,
+    direction,
+    max_value;
+    store_cache=true,
+    greedy=false,
+    weak_separation=false,
+    kwargs...,
+)
+    best_idx = -1
+    best_val = Inf
+    best_v = nothing
+    for idx in reverse(eachindex(lmo.vertices))
+        @inbounds v = lmo.vertices[idx]
+        new_val = dot(v, direction)
+        if new_val ≤ max_value
+            if greedy
+                T = promote_type(eltype(v), eltype(direction))
+                return v, T(Inf)
+            end
+            # otherwise, compare to incumbent
+            if new_val < best_val
+                best_v = v
+                best_val = new_val
+                best_idx = idx
+            end
+        end
+    end
+    if best_idx > 0
+        T = promote_type(eltype(best_v), eltype(direction))
+        return best_v, T(Inf)
+    end
+    # no satisfactory vertex found in the cache, call the inner oracle
+    v, gap = if weak_separation
+        compute_weak_separation_point(lmo.inner, direction, max_value; kwargs...)
+    else
+        v = compute_extreme_point(lmo.inner, direction; kwargs...)
+        v, zero(eltype(v))
+    end
+    if store_cache
+        # see the note on duplicates in compute_extreme_point(::VectorCacheLMO, ...)
+        push!(lmo.vertices, v)
+    end
+    T = promote_type(eltype(v), eltype(direction))
+    return v, T(gap)
 end
 
 """
