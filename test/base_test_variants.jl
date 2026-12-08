@@ -493,6 +493,31 @@ end
     )
 end
 
+@testset "Away-step FW does not add an atom twice (lazy=$lazy)" for lazy in (false, true)
+    n = 20
+    lmo = FrankWolfe.LpNormBallLMO{1}(1.0)
+    # the projection of xp onto the l1 ball lies on a face spanned by a few vertices,
+    # so most Frank-Wolfe vertices are already in the active set
+    xp = rand(StableRNG(1), n)
+    f(x) = norm(x - xp)^2
+    function grad!(storage, x)
+        @. storage = 2 * (x - xp)
+    end
+    x0 = FrankWolfe.compute_extreme_point(lmo, -xp)
+    res = FrankWolfe.away_frank_wolfe(
+        f,
+        grad!,
+        lmo,
+        x0,
+        max_iteration=1000,
+        epsilon=0.0,
+        lazy=lazy,
+        line_search=FrankWolfe.Secant(),
+        verbose=false,
+    )
+    @test allunique(res.active_set.atoms)
+end
+
 @testset "Testing Blended Conditional Gradient" begin
     n = 50
     lmo_prob = FrankWolfe.ProbabilitySimplexLMO(1.0)

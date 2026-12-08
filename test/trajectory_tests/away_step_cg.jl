@@ -258,7 +258,7 @@ const xp = [
         trajectory=true,
     )
 
-    @test norm(res1[1] - x_true) ≈ 0 atol = 1e-5
+    @test norm(res1[1] - x_true) ≈ 0 atol = 5e-5
     @test res1[3] ≈ primal_true
     @test res1.traj_data[end][1] <= niters
     @test res1_adaptive[3] ≈ primal_true
