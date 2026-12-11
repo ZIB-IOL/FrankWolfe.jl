@@ -870,14 +870,14 @@ Adaptive(;
     domain_oracle=x -> true,
 ) = Adaptive(eta, tau, L_est, max_estimate, verbose, relaxed_smoothness, domain_oracle)
 
-struct AdaptiveWorkspace{XT,BT}
+struct AdaptiveWorkspace{XT,BT,GT}
     x::XT
     xbig::BT
-    gradient_storage::XT
+    gradient_storage::GT
 end
 
 build_linesearch_workspace(::Adaptive, x, gradient) =
-    AdaptiveWorkspace(similar(x), big.(x), similar(x))
+    AdaptiveWorkspace(similar(x), big.(x), similar(gradient))
 
 function perform_line_search(
     line_search::Adaptive,
