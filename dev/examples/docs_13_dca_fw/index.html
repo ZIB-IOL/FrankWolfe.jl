@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Difference-of-Convex Algorithm with Frank-Wolfe · FrankWolfe.jl</title><meta name="title" content="Difference-of-Convex Algorithm with Frank-Wolfe · FrankWolfe.jl"/><meta property="og:title" content="Difference-of-Convex Algorithm with Frank-Wolfe · FrankWolfe.jl"/><meta property="twitter:title" content="Difference-of-Convex Algorithm with Frank-Wolfe · FrankWolfe.jl"/><meta name="description" content="Documentation for FrankWolfe.jl."/><meta property="og:description" content="Documentation for FrankWolfe.jl."/><meta property="twitter:description" content="Documentation for FrankWolfe.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">FrankWolfe.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../basics/">How does it work?</a></li><li><a class="tocitem" href="../../advanced/">Advanced features</a></li><li><input class="collapse-toggle" id="menuitem-4" type="checkbox" checked/><label class="tocitem" for="menuitem-4"><span class="docs-label">Examples</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../docs_00_fw_visualized/">Visualization of Frank-Wolfe running on a 2-dimensional polytope</a></li><li><a class="tocitem" href="../docs_01_mathopt_lmo/">Comparison with MathOptInterface on a Probability Simplex</a></li><li><a class="tocitem" href="../docs_02_polynomial_regression/">Polynomial Regression</a></li><li><a class="tocitem" href="../docs_03_matrix_completion/">Matrix Completion</a></li><li><a class="tocitem" href="../docs_04_rational_opt/">Exact Optimization with Rational Arithmetic</a></li><li><a class="tocitem" href="../docs_05_blended_cg/">Blended Conditional Gradients</a></li><li><a class="tocitem" href="../docs_06_spectrahedron/">Spectrahedron</a></li><li><a class="tocitem" href="../docs_07_shifted_norm_polytopes/">FrankWolfe for scaled, shifted <span>$\ell^1$</span> and <span>$\ell^{\infty}$</span> norm balls</a></li><li><a class="tocitem" href="../docs_08_callback_and_tracking/">Tracking, counters and custom callbacks for Frank-Wolfe</a></li><li><a class="tocitem" href="../docs_09_extra_vertex_storage/">Extra-lazification</a></li><li><a class="tocitem" href="../docs_10_alternating_methods/">Alternating methods</a></li><li><a class="tocitem" href="../docs_11_block_coordinate_fw/">Block-Coordinate Frank-Wolfe and Block-Vectors</a></li><li><a class="tocitem" href="../docs_12_quadratic_symmetric/">Accelerations for quadratic functions and symmetric problems</a></li><li class="is-active"><a class="tocitem" href>Difference-of-Convex Algorithm with Frank-Wolfe</a><ul class="internal"><li><a class="tocitem" href="#Setting-up-the-problem-functions-and-data"><span>Setting up the problem functions and data</span></a></li><li><a class="tocitem" href="#Plotting-the-resulting-trajectory"><span>Plotting the resulting trajectory</span></a></li></ul></li></ul></li><li><input class="collapse-toggle" id="menuitem-5" type="checkbox"/><label class="tocitem" for="menuitem-5"><span class="docs-label">API reference</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../../reference/0_reference/">API Reference</a></li><li><a class="tocitem" href="../../reference/1_algorithms/">Algorithms</a></li><li><a class="tocitem" href="../../reference/2_lmo/">Linear Minimization Oracles</a></li><li><a class="tocitem" href="../../reference/3_backend/">Utilities and data structures</a></li><li><a class="tocitem" href="../../reference/4_linesearch/">Line search and step size settings</a></li><li><a class="tocitem" href="../../reference/5_gradient_descent/">Adaptive Proximal Gradient Descent Methods</a></li></ul></li><li><a class="tocitem" href="../../contributing/">Contributing</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li class="is-active"><a href>Difference-of-Convex Algorithm with Frank-Wolfe</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Difference-of-Convex Algorithm with Frank-Wolfe</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ZIB-IOL/FrankWolfe.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ZIB-IOL/FrankWolfe.jl/blob/master/examples/docs_13_dca_fw.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Difference-of-Convex-Algorithm-with-Frank-Wolfe"><a class="docs-heading-anchor" href="#Difference-of-Convex-Algorithm-with-Frank-Wolfe">Difference-of-Convex Algorithm with Frank-Wolfe</a><a id="Difference-of-Convex-Algorithm-with-Frank-Wolfe-1"></a><a class="docs-heading-anchor-permalink" href="#Difference-of-Convex-Algorithm-with-Frank-Wolfe" title="Permalink"></a></h1><p>This example shows the optimization of a difference-of-convex problem of the form:</p><p class="math-container">\[\min_{x \in \mathcal{X}} \phi(x) = f(x) - g(x)\]</p><p>with <span>$f$</span>, <span>$g$</span> convex functions with access to subgradients and <span>$f$</span> smooth.</p><p>The DCA-FW algorithm constructs local convex models of <span>$\phi$</span> by linearizing <span>$g$</span> and approximately optimizes them with FW. It is a local method that converges to a stationary point.</p><pre><code class="language-julia hljs">using FrankWolfe
+using LinearAlgebra
+using Random
+using SparseArrays
+using StableRNGs
+using Random</code></pre><p>The convex functions <span>$f$</span>, <span>$g$</span> will be generated as random convex quadratics:</p><p class="math-container">\[\begin{align}
+f(x) &amp; = \frac12  x^\top A x + a^\top x + c \\
+g(x) &amp; = \frac12  x^\top B x + b^\top x + d
+\end{align}\]</p><h2 id="Setting-up-the-problem-functions-and-data"><a class="docs-heading-anchor" href="#Setting-up-the-problem-functions-and-data">Setting up the problem functions and data</a><a id="Setting-up-the-problem-functions-and-data-1"></a><a class="docs-heading-anchor-permalink" href="#Setting-up-the-problem-functions-and-data" title="Permalink"></a></h2><pre><code class="language-julia hljs">const n = 500  # Reduced dimension
+
+# Generate random positive definite matrices to ensure convexity
+function generate_problem_data(rng)
+    A_raw = randn(rng, n, n)
+    A_raw ./= opnorm(A_raw)
+    A = A_raw&#39; * A_raw + 0.1 * I
+
+    B_raw = randn(rng, n, n)
+    B_raw ./= opnorm(B_raw)
+    B = B_raw&#39; * B_raw + 0.1 * I
+
+    a = randn(rng, n)
+    b = randn(rng, n)
+
+    c = randn(rng)
+    d = -359434.0
+
+    return A, B, a, b, c, d
+end
+
+const rng = StableRNGs.StableRNG(1)
+const A, B, a, b, c, d = generate_problem_data(rng);</code></pre><p>We can now define the two functions</p><pre><code class="language-julia hljs">function f(x)
+    return 0.5 * FrankWolfe.fast_dot(x, A, x) + dot(a, x) + c
+end
+
+function grad_f!(storage, x)
+    mul!(storage, A, x)
+    storage .+= a
+    return nothing
+end
+
+function g(x)
+    return 0.5 * FrankWolfe.fast_dot(x, B, x) + dot(b, x) + d
+end
+
+function grad_g!(storage, x)
+    mul!(storage, B, x)
+    storage .+= b
+    return nothing
+end
+
+# True objective function for verification
+# It is not needed by the solver
+function phi(x)
+    return f(x) - g(x)
+end
+
+lmo = FrankWolfe.KSparseLMO(5, 1000.0)
+
+x0 = FrankWolfe.compute_extreme_point(lmo, randn(n))
+
+
+res_dca = FrankWolfe.dca_fw(
+    f,
+    grad_f!,
+    g,
+    grad_g!,
+    lmo,
+    copy(x0),
+    max_iteration=200, # Outer iterations
+    max_inner_iteration=10000, # Inner iterations
+    epsilon=1e-5, # Tolerance for DCA gap
+    line_search=FrankWolfe.Secant(),
+    verbose=true,
+    trajectory=true,
+    verbose_inner=false,
+    print_iter=10,
+    use_corrective_fw=true,
+    use_dca_early_stopping=true,
+    grad_f_workspace=collect(x0),
+    grad_g_workspace=collect(x0),
+);
+
+
+res_boost = FrankWolfe.dca_fw(
+    f,
+    grad_f!,
+    g,
+    grad_g!,
+    lmo,
+    copy(x0),
+    boosted=true,
+    max_iteration=200, # Outer iterations
+    max_inner_iteration=10000, # Inner iterations
+    epsilon=1e-5, # Tolerance for DCA gap
+    line_search=FrankWolfe.Secant(),
+    verbose=true,
+    trajectory=true,
+    verbose_inner=false,
+    print_iter=10,
+    use_corrective_fw=true,
+    use_dca_early_stopping=true,
+    grad_f_workspace=collect(x0),
+    grad_g_workspace=collect(x0),
+);</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">
+Difference of Convex Algorithm with Frank-Wolfe (DCA-FW)
+MEMORY_MODE: FrankWolfe.InplaceEmphasis() INNER_LINESEARCH: Secant EPSILON: 1.0e-5
+MAX_OUTER_ITERATION: 200 MAX_INNER_ITERATION: 10000 TYPE: Float64
+FW_METHOD: Corrective FW with step: FrankWolfe.BlendedPairwiseStep{Float64}(false, 2.0) DCA_EARLY_STOPPING: true BOOSTED: false
+
+----------------------------------------------------------------------------------------
+  Type Iteration     Inner         Primal        DCA Gap           Time         It/sec
+----------------------------------------------------------------------------------------
+     I         1         9   3.214557e+05   1.118124e+05   1.330333e-02   7.516913e+01
+   DCA        10        35   1.360475e+05   4.437489e+03   3.633359e-01   2.752275e+01
+   DCA        20        29   9.616027e+04   3.021037e+03   3.737993e-01   5.350464e+01
+   DCA        30        10   4.957622e+04   1.263081e+03   3.807799e-01   7.878566e+01
+   DCA        40         6   4.530314e+04   1.745700e+02   3.849791e-01   1.039017e+02
+   DCA        50         5   4.239252e+04   2.855380e+02   3.887631e-01   1.286130e+02
+   DCA        60         9   3.903442e+04   1.554292e+02   3.923106e-01   1.529400e+02
+   DCA        70         8   3.671000e+04   2.380251e+02   3.958951e-01   1.768145e+02
+   DCA        80         5   3.398668e+04   1.640620e+02   3.993796e-01   2.003107e+02
+   DCA        90         3   3.370546e+04   2.810272e+00   4.025271e-01   2.235874e+02
+   DCA       100         7   3.367566e+04   1.894786e+00   4.063680e-01   2.460824e+02
+   DCA       110         7   3.364423e+04   2.872803e+00   4.102096e-01   2.681556e+02
+   DCA       120        13   3.360352e+04   2.848201e+00   4.141264e-01   2.897666e+02
+   DCA       130         9   3.355063e+04   4.396488e+00   4.183367e-01   3.107545e+02
+   DCA       140        11   3.348130e+04   4.270709e+00   4.224054e-01   3.314351e+02
+   DCA       150        11   3.339059e+04   7.385123e+00   4.264587e-01   3.517340e+02
+   DCA       160         9   3.327165e+04   9.429175e+00   4.304962e-01   3.716641e+02
+   DCA       170        11   3.311590e+04   1.298291e+01   4.345517e-01   3.912077e+02
+   DCA       180         8   3.291214e+04   2.054713e+01   5.339846e-01   3.370884e+02
+   DCA       190         8   3.259450e+04   2.228317e+01   5.383554e-01   3.529267e+02
+   DCA       200         8   3.198125e+04   4.683522e+01   5.426067e-01   3.685911e+02
+  Last       200         8   3.198125e+04   4.683522e+01   5.432366e-01   3.681637e+02
+----------------------------------------------------------------------------------------
+
+Difference of Convex Algorithm with Frank-Wolfe (DCA-FW)
+MEMORY_MODE: FrankWolfe.InplaceEmphasis() INNER_LINESEARCH: Secant EPSILON: 1.0e-5
+MAX_OUTER_ITERATION: 200 MAX_INNER_ITERATION: 10000 TYPE: Float64
+FW_METHOD: Corrective FW with step: FrankWolfe.BlendedPairwiseStep{Float64}(false, 2.0) DCA_EARLY_STOPPING: true BOOSTED: true
+
+----------------------------------------------------------------------------------------
+  Type Iteration     Inner         Primal        DCA Gap           Time         It/sec
+----------------------------------------------------------------------------------------
+     I         1         9   3.214557e+05   1.118124e+05   2.652500e-04   3.770028e+03
+   DCA        10        35   1.360475e+05   4.437489e+03   1.246759e-02   8.020795e+02
+   DCA        20        29   9.616027e+04   3.021037e+03   2.272122e-02   8.802344e+02
+   DCA        30        10   4.957622e+04   1.263081e+03   2.969318e-02   1.010333e+03
+   DCA        40         6   4.530314e+04   1.745700e+02   3.390199e-02   1.179872e+03
+   DCA        50         5   4.239252e+04   2.855380e+02   3.772710e-02   1.325307e+03
+   DCA        60         9   3.903442e+04   1.554292e+02   4.132735e-02   1.451823e+03
+   DCA        70         8   3.671000e+04   2.380251e+02   4.488440e-02   1.559562e+03
+   DCA        80         5   3.398668e+04   1.640620e+02   4.830053e-02   1.656297e+03
+   DCA        90         3   3.370546e+04   2.810272e+00   5.146567e-02   1.748739e+03
+   DCA       100         7   3.367566e+04   1.894786e+00   5.543041e-02   1.804064e+03
+   DCA       110         7   3.364423e+04   2.872803e+00   5.947380e-02   1.849554e+03
+   DCA       120        13   3.360352e+04   2.848201e+00   6.343322e-02   1.891753e+03
+   DCA       130         9   3.355063e+04   4.396488e+00   6.760884e-02   1.922826e+03
+   DCA       140        11   3.348130e+04   4.270709e+00   7.167839e-02   1.953169e+03
+   DCA       150        11   3.339059e+04   7.385123e+00   7.577848e-02   1.979454e+03
+   DCA       160         9   3.327165e+04   9.429175e+00   7.978928e-02   2.005282e+03
+   DCA       170        11   3.311590e+04   1.298291e+01   8.388761e-02   2.026521e+03
+   DCA       180         8   3.291214e+04   2.054713e+01   8.802239e-02   2.044934e+03
+   DCA       190         8   3.259450e+04   2.228317e+01   9.226192e-02   2.059354e+03
+   DCA       200         8   3.198125e+04   4.683522e+01   9.650437e-02   2.072445e+03
+  Last       200         8   3.198125e+04   4.683522e+01   9.710402e-02   2.059647e+03
+----------------------------------------------------------------------------------------</code></pre><h2 id="Plotting-the-resulting-trajectory"><a class="docs-heading-anchor" href="#Plotting-the-resulting-trajectory">Plotting the resulting trajectory</a><a id="Plotting-the-resulting-trajectory-1"></a><a class="docs-heading-anchor-permalink" href="#Plotting-the-resulting-trajectory" title="Permalink"></a></h2><p>We modify the y axis to highlight that we are plotting the DCA gap, not the FW gap</p><pre><code class="language-julia hljs">data = [res_dca.traj_data, res_boost.traj_data]
+label = [&quot;DCA-FW&quot;, &quot;DCA-FW-B&quot;]
+p_res = plot_trajectories(data, label, marker_shapes=[:o, :x])
+ylabel!(p_res.subplots[3], &quot;DCA gap&quot;)</code></pre><img src="a7cb5e1b.svg" alt="Example block output"/><pre><code class="language-julia hljs">display(p_res)</code></pre><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../docs_12_quadratic_symmetric/">« Accelerations for quadratic functions and symmetric problems</a><a class="docs-footer-nextpage" href="../../reference/0_reference/">API Reference »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 11 December 2026 20:15">Friday 11 December 2026</span>. Using Julia version 1.10.14.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
