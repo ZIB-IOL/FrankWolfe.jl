@@ -9,12 +9,21 @@
 # ```math
 # \min_{c\in\mathcal{C}}||y-Ac||^2
 # ```
-# for a convex set ``\mathcal{C}``. It can also be found as example 4.1 [in the paper](https://arxiv.org/pdf/2104.06675.pdf).
-# In order to evaluate the polynomial, we generate a total of 1000 data points
-# ``\{x_i\}_{i=1}^N`` from the standard multivariate Gaussian, with which we will compute the output variables ``\{y_i\}_{i=1}^N``. Before
-# evaluating the polynomial, these points will be contaminated with noise drawn from a standard multivariate Gaussian.
-# We run the [`away_frank_wolfe`](@ref) and [`blended_conditional_gradient`](@ref) algorithms, and compare them to Projected Gradient Descent using a
-# smoothness estimate. We will evaluate the output solution on test points drawn in a similar manner as the training points.
+# for a convex set ``\mathcal{C}``. This is a smaller variant of Example 4.1 [in the paper](https://arxiv.org/pdf/2104.06675.pdf),
+# with fewer variables and iterations and a different distribution of the true coefficients, so the plots differ from the ones shown there.
+#
+# The basis functions ``f_j`` are the ``m = 1001`` monomials of degree at most 4 in ``n = 10`` variables.
+# The coefficient of each monomial of degree ``d`` is drawn uniformly from ``[0, 10]`` and kept with probability ``1 - 0.95 d / 4``,
+# otherwise it is zero. The constant term is thus always present, while only about 5% of the degree-4 coefficients are non-zero.
+# We generate ``N = 500`` training points ``x_i`` whose entries are drawn independently from ``\mathcal{N}(0, 0.1^2)``,
+# and compute the outputs ``y_i`` by evaluating the polynomial and adding standard Gaussian noise.
+# We minimize the mean squared error ``\frac{1}{2N}\|y - Ac\|^2`` over the ``\ell_1`` norm ball whose radius is 95% of the ``\ell_1`` norm
+# of the true coefficients.
+# We run the lazy variant of [`away_frank_wolfe`](@ref) and [`blended_conditional_gradient`](@ref), both with the [`FrankWolfe.Adaptive`](@ref) line search,
+# and compare them to Projected Gradient Descent with a step size based on a smoothness estimate.
+# The primal gap is measured against the value that lazy Away-step Frank-Wolfe reaches with twice as many iterations.
+# We evaluate the iterates on 1000 test points generated in the same way, except that the entries of the inputs are drawn from ``\mathcal{N}(0, 0.4^2)``.
+# Since the test inputs are larger than the training inputs, the high-degree terms matter much more on the test set.
 
 using FrankWolfe
 
