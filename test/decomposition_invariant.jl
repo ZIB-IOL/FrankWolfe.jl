@@ -442,6 +442,263 @@ end
     end
 end
 
+struct QuadraticExactLineSearch{M} <: FrankWolfe.LineSearchMethod
+    hessian::M
+end
+
+function FrankWolfe.perform_line_search(
+    ls::QuadraticExactLineSearch,
+    t,
+    f,
+    grad!,
+    gradient,
+    x,
+    d,
+    gamma_max,
+    workspace,
+    memory_mode,
+)
+    return clamp(dot(gradient, d) / dot(d, ls.hessian, d), 0, gamma_max)
+end
+
+# Garber and Meshi (2016), Algorithm 3, Option 1 and Theorem 1.
+struct PredefinedDyadicStep <: FrankWolfe.LineSearchMethod
+    initial_step::Float64
+    contraction::Float64
+end
+
+function FrankWolfe.perform_line_search(
+    ls::PredefinedDyadicStep,
+    t,
+    f,
+    grad!,
+    gradient,
+    x,
+    d,
+    gamma_max,
+    workspace,
+    memory_mode,
+)
+    eta = ls.initial_step * ls.contraction^(t - 1)
+    step = ldexp(1.0, exponent(eta))
+    @assert step <= gamma_max
+    return step
+end
+
+@testset "DICG counterexample on K-sparse least squares" begin
+    lmo = FrankWolfe.UnitHyperSimplexLMO(2, 1.0)
+    differences = [1 -1 0 0; 0 1 -1 0; -1 0 1 0]
+    design = vcat(Matrix{Int}(I, 4, 4), differences)
+    observations = [0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0]
+    hessian = design' * design
+    correlations = design' * observations
+    f(x) = sum(abs2, design * x - observations) / 2
+    function grad!(storage, x)
+        mul!(storage, hessian, x)
+        storage .-= correlations
+        return storage
+    end
+    tolerance = 1e-8
+    b = 1 / 64
+
+    @testset "Exact line search follows a nonoptimal limit" begin
+        setprecision(BigFloat, 256) do
+            phi = (1 + sqrt(big"5.0")) / 2
+            x0 = [phi * b, b, big"0.0", big"0.0"]
+            max_iteration = 48
+            steps = Ref(0)
+
+            function check_cycle(state, args...)
+                s = b / phi^steps[]
+                z = circshift(s .* [phi, 1, 0], -mod(steps[], 3))
+                @test state.x[1:3] ≈ z
+                @test sum(state.x) ≈ (phi + 1) * b
+                @test state.dual_gap > 3 / 8
+                if state.step_type != FrankWolfe.ST_LAST
+                    @test state.gamma ≈ s
+                    steps[] += 1
+                end
+                return true
+            end
+
+            result = FrankWolfe.decomposition_invariant_conditional_gradient(
+                f,
+                grad!,
+                lmo,
+                x0;
+                line_search=QuadraticExactLineSearch(hessian),
+                epsilon=BigFloat(tolerance),
+                max_iteration,
+                callback=check_cycle,
+            )
+            @test steps[] >= max_iteration
+            @test result.status == FrankWolfe.STATUS_MAXITER
+            @test result.dual_gap > 3 / 8
+        end
+    end
+
+    @testset "PCG and BPCG reach the gap tolerance from the same point" begin
+        phi = (1 + sqrt(5.0)) / 2
+        for solve in
+            (FrankWolfe.pairwise_frank_wolfe, FrankWolfe.blended_pairwise_conditional_gradient)
+            active_set = FrankWolfe.ActiveSet([
+                (1 - phi * b, spzeros(4)),
+                ((phi - 1) * b, sparsevec([1], [1.0], 4)),
+                (b, sparsevec([1, 2], [1.0, 1.0], 4)),
+            ])
+            result = solve(
+                f,
+                grad!,
+                lmo,
+                active_set;
+                line_search=QuadraticExactLineSearch(hessian),
+                epsilon=tolerance,
+                max_iteration=500,
+            )
+            @test result.status == FrankWolfe.STATUS_OPTIMAL
+            @test 0 <= result.dual_gap <= tolerance
+        end
+    end
+
+    @testset "DICG with the 2016 predefined schedule reaches the gap tolerance" begin
+        lifted_lmo = FrankWolfe.HyperSimplexLMO(2, 1.0)
+        lifted_f(y) = f(view(y, 1:4)) + abs2(y[5] - y[6]) / 2
+        function lifted_grad!(storage, y)
+            grad!(view(storage, 1:4), view(y, 1:4))
+            storage[5] = y[5] - y[6]
+            storage[6] = -storage[5]
+            return storage
+        end
+
+        alpha, beta, diameter_squared, optimum_support = 1 / 6, 2, 8, 9
+        m1 = sqrt(alpha / (8 * optimum_support))
+        m2 = beta * diameter_squared / 2
+        initial_step = m1 / (2 * sqrt(m2))
+        line_search = PredefinedDyadicStep(initial_step, sqrt(1 - initial_step^2))
+
+        vertex = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+        result = FrankWolfe.decomposition_invariant_conditional_gradient(
+            lifted_f,
+            lifted_grad!,
+            lifted_lmo,
+            vertex;
+            line_search,
+            epsilon=tolerance,
+            max_iteration=500_000,
+        )
+        @test result.status == FrankWolfe.STATUS_OPTIMAL
+        @test 0 <= result.dual_gap <= tolerance
+    end
+end
+
+@testset "Float64 DICG cycles on box-constrained K-sparse regression" begin
+    rng = StableRNG(52)
+    n = 50
+    measurements =
+        Matrix{Float64}(I, n - 1, n - 1) + (0.25 / sqrt(n - 1)) * randn(rng, n - 1, n - 1)
+    measurements ./= sqrt.(sum(abs2, measurements; dims=1))
+    signal_couplings = vcat(zeros(3), -0.05 .- 0.1 .* rand(rng, n - 4))
+    design = [measurements zeros(n - 1); signal_couplings' 1.0]
+    # Mix all observations with a scaled orthogonal matrix. Dyadic entries
+    # preserve the zero signal couplings when computing the Gram matrix.
+    design = round.(2^16 .* design) ./ 2^16
+    design = ((n ÷ 2) * design .- sum(design; dims=1)) / 32
+    observations = design[:, end]
+    x0 = vcat(0.05 .* rand(rng, 2), zeros(n - 2))
+
+    hessian = design' * design
+    correlations = design' * observations
+    f(x) = sum(abs2, design * x - observations) / 2
+    function grad!(storage, x)
+        mul!(storage, hessian, x)
+        storage .-= correlations
+        return storage
+    end
+
+    lmo = FrankWolfe.UnitHyperSimplexLMO(2, 1.0)
+    line_search = QuadraticExactLineSearch(hessian)
+    epsilon = 1e-8
+    best_gap = Ref(Inf)
+    iterates = NTuple{n,Float64}[]
+    function record_iterate(state, args...)
+        best_gap[] = min(best_gap[], state.dual_gap)
+        push!(iterates, Tuple(state.x))
+        return true
+    end
+
+    result = FrankWolfe.decomposition_invariant_conditional_gradient(
+        f,
+        grad!,
+        lmo,
+        x0;
+        line_search,
+        epsilon,
+        max_iteration=5000,
+        callback=record_iterate,
+    )
+    @test result.status == FrankWolfe.STATUS_MAXITER
+    @test best_gap[] > 0.55
+
+    a, b, next_a, next_b = iterates[end-3:end]
+    @test a != b
+    @test a == next_a && b == next_b
+    @test a[n] == b[n]
+    @test a[n] + maximum(abs, a .- b) == a[n]
+    @test count(<(0), hessian * result.x - correlations) == 3
+
+    for solve in (FrankWolfe.pairwise_frank_wolfe, FrankWolfe.blended_pairwise_conditional_gradient)
+        active_set = FrankWolfe.ActiveSet([
+            (1 - sum(x0), spzeros(n)),
+            (x0[1], sparsevec([1], [1.0], n)),
+            (x0[2], sparsevec([2], [1.0], n)),
+        ])
+        result = solve(f, grad!, lmo, active_set; line_search, epsilon, max_iteration=500)
+        @test result.status == FrankWolfe.STATUS_OPTIMAL
+        @test 0 <= result.dual_gap <= epsilon
+    end
+
+    lifted_lmo = FrankWolfe.HyperSimplexLMO(2, 1.0)
+    lifted_f(y) = f(view(y, 1:n)) + abs2(y[n+1] - y[n+2]) / 2
+    function lifted_grad!(storage, y)
+        grad!(view(storage, 1:n), view(y, 1:n))
+        storage[n+1] = y[n+1] - y[n+2]
+        storage[n+2] = -storage[n+1]
+        return storage
+    end
+    vertex = zeros(n + 2)
+    vertex[1] = vertex[n+1] = 1.0
+
+    # Curvature bounds, squared diameter, and optimum support in the complemented
+    # equality formulation used by the 2016 theorem.
+    spectrum = eigvals(Symmetric(hessian))
+    alpha = min(first(spectrum) / (1 + n / 2), 2) / 2
+    beta = max(last(spectrum), 2) / 2
+    diameter_squared, optimum_support = 8, n + 4
+    theorem_step = sqrt(alpha / (16 * beta * diameter_squared * optimum_support))
+    @testset "$label" for (label, initial_step, tolerance) in (
+        ("2016 theorem parameters", theorem_step, 1e-4),
+        ("2016 predefined schedule with empirical parameters", 1 / 16, epsilon),
+    )
+        preset = PredefinedDyadicStep(initial_step, sqrt(1 - initial_step^2))
+        result = FrankWolfe.decomposition_invariant_conditional_gradient(
+            lifted_f,
+            lifted_grad!,
+            lifted_lmo,
+            vertex;
+            line_search=preset,
+            epsilon=tolerance,
+            max_iteration=5000,
+        )
+        @test result.status == FrankWolfe.STATUS_OPTIMAL
+        @test 0 <= result.dual_gap <= tolerance
+
+        x = view(result.x, 1:n)
+        gradient = hessian * x - correlations
+        atom = FrankWolfe.compute_extreme_point(lmo, gradient)
+        @test 0 <= dot(gradient, x - atom) <= tolerance
+    end
+end
+
 @testset "DICG Hypersimplex $n $K" for n in (20, 500, 10000), K in (1, n ÷ 10, n ÷ 2)
     for lmo in (FrankWolfe.HyperSimplexLMO(K, 3.0), FrankWolfe.UnitHyperSimplexLMO(K, 3.0))
         K = 4
