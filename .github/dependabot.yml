@@ -8,8 +8,34 @@ updates:
     schedule:
       interval: "weekly"
     groups:
+      # On Dependabot branches, CI forces every dependency onto the newest
+      # breaking release that its compat entry allows. When a breaking release
+      # of one package requires a breaking release of another and drops the
+      # previous one, a PR that bumps only one of them cannot be resolved, so
+      # such packages are bumped together. A dependency goes into the first
+      # group it matches, so these groups come before test-dependencies.
+      proximal:
+        patterns:
+          - "ProximalCore"
+          - "ProximalOperators"
+      polynomials:
+        patterns:
+          - "DynamicPolynomials"
+          - "MultivariatePolynomials"
+      # JuMP and the solver wrappers needed a breaking release for MOI 0.10
+      # and 1.0, and Polyhedra one for JuMP 0.23
+      mathoptinterface:
+        patterns:
+          - "MathOptInterface"
+          - "JuMP"
+          - "Clarabel"
+          - "GLPK"
+          - "HiGHS"
+          - "SCS"
+          - "Polyhedra"
       # test-only packages from [extras] in one PR; [deps] and [weakdeps]
-      # change what users can install, so they keep one PR per package
+      # outside the groups above change what users can install, so they keep
+      # one PR per package
       test-dependencies:
         dependency-type: "development"
   # versions of the actions used in .github/workflows
