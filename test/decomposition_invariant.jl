@@ -442,47 +442,25 @@ end
     end
 end
 
-struct QuadraticExactLineSearch{M} <: FrankWolfe.LineSearchMethod
-    hessian::M
-end
-
-function FrankWolfe.perform_line_search(
-    ls::QuadraticExactLineSearch,
-    t,
-    f,
-    grad!,
-    gradient,
-    x,
-    d,
-    gamma_max,
-    workspace,
-    memory_mode,
-)
-    return clamp(dot(gradient, d) / dot(d, ls.hessian, d), 0, gamma_max)
-end
-
-# Garber and Meshi (2016), Algorithm 3, Option 1 and Theorem 1.
-struct PredefinedDyadicStep <: FrankWolfe.LineSearchMethod
-    initial_step::Float64
-    contraction::Float64
-end
-
-function FrankWolfe.perform_line_search(
-    ls::PredefinedDyadicStep,
-    t,
-    f,
-    grad!,
-    gradient,
-    x,
-    d,
-    gamma_max,
-    workspace,
-    memory_mode,
-)
-    eta = ls.initial_step * ls.contraction^(t - 1)
-    step = ldexp(1.0, exponent(eta))
-    @assert step <= gamma_max
-    return step
+@testset "DICG dyadic steps" begin
+    schedule = FrankWolfe.PredefinedDyadicStep(0.75, 0.5)
+    step(t, bound) = FrankWolfe.perform_line_search(
+        schedule,
+        t,
+        nothing,
+        nothing,
+        nothing,
+        nothing,
+        nothing,
+        bound,
+        nothing,
+        nothing,
+    )
+    @test step(1, 1.0) == 0.5
+    @test step(2, 1.0) == 0.25
+    @test step(1, 0.2) == 0.125
+    @test step(1, 0.0) == 0
+    @test step(2000, 1.0) == 0
 end
 
 @testset "DICG counterexample on K-sparse least squares" begin
@@ -526,7 +504,8 @@ end
                 grad!,
                 lmo,
                 x0;
-                line_search=QuadraticExactLineSearch(hessian),
+                # Resolve the shrinking steps at BigFloat precision.
+                line_search=FrankWolfe.Secant(tol=Float64(eps(BigFloat))),
                 epsilon=BigFloat(tolerance),
                 max_iteration,
                 callback=check_cycle,
@@ -551,7 +530,7 @@ end
                 grad!,
                 lmo,
                 active_set;
-                line_search=QuadraticExactLineSearch(hessian),
+                line_search=FrankWolfe.Secant(tol=1e-10),
                 epsilon=tolerance,
                 max_iteration=500,
             )
@@ -574,7 +553,7 @@ end
         m1 = sqrt(alpha / (8 * optimum_support))
         m2 = beta * diameter_squared / 2
         initial_step = m1 / (2 * sqrt(m2))
-        line_search = PredefinedDyadicStep(initial_step, sqrt(1 - initial_step^2))
+        line_search = FrankWolfe.PredefinedDyadicStep(initial_step)
 
         vertex = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
         result = FrankWolfe.decomposition_invariant_conditional_gradient(
@@ -616,7 +595,7 @@ end
     end
 
     lmo = FrankWolfe.UnitHyperSimplexLMO(2, 1.0)
-    line_search = QuadraticExactLineSearch(hessian)
+    line_search = FrankWolfe.Secant(tol=1e-10)
     epsilon = 1e-8
     best_gap = Ref(Inf)
     iterates = NTuple{n,Float64}[]
@@ -675,17 +654,20 @@ end
     beta = max(last(spectrum), 2) / 2
     diameter_squared, optimum_support = 8, n + 4
     theorem_step = sqrt(alpha / (16 * beta * diameter_squared * optimum_support))
-    @testset "$label" for (label, initial_step, tolerance) in (
-        ("2016 theorem parameters", theorem_step, 1e-4),
-        ("2016 predefined schedule with empirical parameters", 1 / 16, epsilon),
+    @testset "$label" for (label, options, tolerance) in (
+        (
+            "2016 theorem parameters",
+            (; line_search=FrankWolfe.PredefinedDyadicStep(theorem_step)),
+            1e-4,
+        ),
+        ("Default DICG schedule", (;), epsilon),
     )
-        preset = PredefinedDyadicStep(initial_step, sqrt(1 - initial_step^2))
         result = FrankWolfe.decomposition_invariant_conditional_gradient(
             lifted_f,
             lifted_grad!,
             lifted_lmo,
             vertex;
-            line_search=preset,
+            options...,
             epsilon=tolerance,
             max_iteration=5000,
         )
