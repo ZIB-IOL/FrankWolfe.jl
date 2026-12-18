@@ -128,11 +128,18 @@ x, v, primal, dual_gap, status, trajectory_jump_blas = FrankWolfe.frank_wolfe(
     trajectory=true,
 );
 
+# To compute the primal gap, we need the optimal value. Since `xp` is nonnegative and sums to one,
+# its projection onto the simplex of radius `lmo_radius > 1` adds the same constant to every entry.
+
+x_opt = xp .+ (lmo_radius - sum(xp)) / n
+primal_opt = f(x_opt)
+
 # We can now plot the results
 
 iteration_list = [[x[1] + 1 for x in trajectory_lmo], [x[1] + 1 for x in trajectory_moi]]
 time_list = [[x[5] for x in trajectory_lmo], [x[5] for x in trajectory_moi]]
-primal_gap_list = [[x[2] for x in trajectory_lmo], [x[2] for x in trajectory_moi]]
+primal_gap_list =
+    [[x[2] - primal_opt for x in trajectory_lmo], [x[2] - primal_opt for x in trajectory_moi]]
 dual_gap_list = [[x[4] for x in trajectory_lmo], [x[4] for x in trajectory_moi]]
 
 label = [L"\textrm{Closed-form LMO}", L"\textrm{MOI LMO}"]
