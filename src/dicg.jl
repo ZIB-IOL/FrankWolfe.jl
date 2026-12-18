@@ -34,6 +34,8 @@ Implements the Decomposition-Invariant Conditional Gradient from:
 Garber, Meshi (2016), Linear-memory and decomposition-invariant linearly convergent conditional gradient algorithm for structured polytopes.
 The algorithm performs pairwise steps with the away direction computed by calls to a modified linear oracle, see [`FrankWolfe.is_decomposition_invariant_oracle`](@ref) for the extended linear minimization oracle interface required.
 
+The default line search is [`PredefinedDyadicStep`](@ref).
+
 $COMMON_ARGS
 
 $COMMON_KWARGS
@@ -46,7 +48,7 @@ function decomposition_invariant_conditional_gradient(
     lmo,
     x0;
     epsilon=1e-7,
-    line_search::LineSearchMethod=Secant(tol=epsilon / 10),
+    line_search::LineSearchMethod=PredefinedDyadicStep(),
     max_iteration=10000,
     print_iter=1000,
     trajectory=false,
