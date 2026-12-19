@@ -655,11 +655,7 @@ end
     diameter_squared, optimum_support = 8, n + 4
     theorem_step = sqrt(alpha / (16 * beta * diameter_squared * optimum_support))
     @testset "$label" for (label, options, tolerance) in (
-        (
-            "2016 theorem parameters",
-            (; line_search=FrankWolfe.DyadicStepSize(theorem_step)),
-            1e-4,
-        ),
+        ("2016 theorem parameters", (; line_search=FrankWolfe.DyadicStepSize(theorem_step)), 1e-4),
         ("Default DICG schedule", (;), epsilon),
     )
         result = FrankWolfe.decomposition_invariant_conditional_gradient(
