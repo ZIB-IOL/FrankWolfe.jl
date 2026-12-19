@@ -1202,9 +1202,9 @@ function FrankWolfe.perform_line_search(
 end
 
 """
-    PredefinedDyadicStep(initial_step=1/16, contraction=sqrt(1 - initial_step^2))
+    DyadicStepSize(initial_step=1/16, contraction=sqrt(1 - initial_step^2))
 
-Predefined step schedule specific to decomposition-invariant conditional gradient
+Dyadic step schedule specific to decomposition-invariant conditional gradient
 (DICG), following Garber and Meshi (2016), Algorithm 3, Option 1.
 At iteration `t` (starting at 1), round `initial_step * contraction^(t - 1)`
 down to the largest feasible power of two. Return zero if the bound is zero.
@@ -1212,11 +1212,11 @@ down to the largest feasible power of two. Return zero if the bound is zero.
 The defaults are empirical. For the convergence guarantee in Theorem 1,
 choose the initial step using the problem-specific bounds in that theorem.
 """
-struct PredefinedDyadicStep <: LineSearchMethod
+struct DyadicStepSize <: LineSearchMethod
     initial_step::Float64
     contraction::Float64
 
-    function PredefinedDyadicStep(initial_step=1 / 16, contraction=sqrt(1 - initial_step^2))
+    function DyadicStepSize(initial_step=1 / 16, contraction=sqrt(1 - initial_step^2))
         0 < initial_step <= 1 || throw(ArgumentError("initial_step must be in (0, 1]"))
         0 < contraction < 1 || throw(ArgumentError("contraction must be in (0, 1)"))
         return new(initial_step, contraction)
@@ -1224,7 +1224,7 @@ struct PredefinedDyadicStep <: LineSearchMethod
 end
 
 function perform_line_search(
-    ls::PredefinedDyadicStep,
+    ls::DyadicStepSize,
     t,
     f,
     grad!,

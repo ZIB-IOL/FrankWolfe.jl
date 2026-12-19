@@ -443,7 +443,7 @@ end
 end
 
 @testset "DICG dyadic steps" begin
-    schedule = FrankWolfe.PredefinedDyadicStep(0.75, 0.5)
+    schedule = FrankWolfe.DyadicStepSize(0.75, 0.5)
     step(t, bound) = FrankWolfe.perform_line_search(
         schedule,
         t,
@@ -539,7 +539,7 @@ end
         end
     end
 
-    @testset "DICG with the 2016 predefined schedule reaches the gap tolerance" begin
+    @testset "DICG with the 2016 dyadic schedule reaches the gap tolerance" begin
         lifted_lmo = FrankWolfe.HyperSimplexLMO(2, 1.0)
         lifted_f(y) = f(view(y, 1:4)) + abs2(y[5] - y[6]) / 2
         function lifted_grad!(storage, y)
@@ -553,7 +553,7 @@ end
         m1 = sqrt(alpha / (8 * optimum_support))
         m2 = beta * diameter_squared / 2
         initial_step = m1 / (2 * sqrt(m2))
-        line_search = FrankWolfe.PredefinedDyadicStep(initial_step)
+        line_search = FrankWolfe.DyadicStepSize(initial_step)
 
         vertex = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
         result = FrankWolfe.decomposition_invariant_conditional_gradient(
@@ -657,7 +657,7 @@ end
     @testset "$label" for (label, options, tolerance) in (
         (
             "2016 theorem parameters",
-            (; line_search=FrankWolfe.PredefinedDyadicStep(theorem_step)),
+            (; line_search=FrankWolfe.DyadicStepSize(theorem_step)),
             1e-4,
         ),
         ("Default DICG schedule", (;), epsilon),
