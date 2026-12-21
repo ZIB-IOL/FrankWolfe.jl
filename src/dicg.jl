@@ -471,6 +471,7 @@ function blended_decomposition_invariant_conditional_gradient(
                 strong_lazification=use_strong_lazy,
                 sparsity_control=sparsity_control,
             )
+            vertex_taken = v
         else # non-lazy, call the simple and modified
             a = compute_inface_extreme_point(lmo, NegatingArray(gradient), x; lazy=lazy)
             v_inface = compute_inface_extreme_point(lmo, gradient, x; lazy=lazy)
@@ -481,14 +482,17 @@ function blended_decomposition_invariant_conditional_gradient(
             if phi_value < max(epsilon, eps(epsilon))
                 # x is epsilon-optimal, no step is taken
                 step_type = ST_DUALSTEP
+                vertex_taken = v
             elseif inface_gap >= phi_value / sparsity_control # in-face step
                 step_type = ST_PAIRWISE
                 d = muladd_memory_mode(memory_mode, d, a, v_inface)
                 gamma_max = dicg_maximum_step(lmo, d, x)
+                vertex_taken = v_inface
             else # global FW step
                 step_type = ST_REGULAR
                 d = muladd_memory_mode(memory_mode, d, x, v)
                 gamma_max = one(phi_value)
+                vertex_taken = v
             end
         end
         if step_type == ST_DUALSTEP
@@ -520,7 +524,7 @@ function blended_decomposition_invariant_conditional_gradient(
                 phi_value,
                 tot_time,
                 x,
-                v,
+                vertex_taken,
                 step_type == ST_DUALSTEP ? nothing : d,
                 gamma,
                 f,
@@ -529,7 +533,7 @@ function blended_decomposition_invariant_conditional_gradient(
                 gradient,
                 step_type,
             )
-            if callback(state, a, v) === false
+            if callback(state, a, vertex_taken) === false
                 execution_status = STATUS_INTERRUPTED
                 break
             end
