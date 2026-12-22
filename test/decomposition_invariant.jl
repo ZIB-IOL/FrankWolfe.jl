@@ -478,4 +478,27 @@ end
     end
 end
 
+@testset "BDICG pairwise step stays in the current face" begin
+    x0 = [0.5, 0.5, 0.0]
+    c = [0.0, -1.0, -2.0]
+    f(x) = dot(c, x)
+    grad!(g, _) = copyto!(g, c)
+    lmo = FrankWolfe.UnitSimplexLMO(1.0)
+
+    function callback(state, _, forward)
+        state.step_type == FrankWolfe.ST_LAST && return true
+        @test state.step_type == FrankWolfe.ST_PAIRWISE
+        @test state.d == [1.0, -1.0, 0.0]
+        @test state.v == forward == [0.0, 1.0, 0.0]
+        @test state.dual_gap == 1.5  # still computed with the global vertex
+        return false
+    end
+
+    result = FrankWolfe.blended_decomposition_invariant_conditional_gradient(
+        f, grad!, lmo, x0;
+        lazy=false, line_search=FrankWolfe.FixedStep(0.25), callback,
+    )
+    @test result.status == FrankWolfe.STATUS_INTERRUPTED
+end
+
 end # module
