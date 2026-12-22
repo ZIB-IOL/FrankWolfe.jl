@@ -495,8 +495,13 @@ end
     end
 
     result = FrankWolfe.blended_decomposition_invariant_conditional_gradient(
-        f, grad!, lmo, x0;
-        lazy=false, line_search=FrankWolfe.FixedStep(0.25), callback,
+        f,
+        grad!,
+        lmo,
+        x0;
+        lazy=false,
+        line_search=FrankWolfe.FixedStep(0.25),
+        callback,
     )
     @test result.status == FrankWolfe.STATUS_INTERRUPTED
 end
